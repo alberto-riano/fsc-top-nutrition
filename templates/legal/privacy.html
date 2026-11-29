@@ -13,8 +13,13 @@
 
         <section>
             <h2 class="text-base font-bold text-gray-900">Quién es el responsable</h2>
-            <p class="mt-2">{{ SITE_OWNER }}{% if SITE_ADDRESS %}, {{ SITE_ADDRESS }}{% endif %}.
-            Contacto: <a class="text-brand-600" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>.</p>
+            <p class="mt-2">Tu centro, {{ SITE_TAGLINE }}{% if SITE_ADDRESS %} ({{ SITE_ADDRESS }}){% endif %}:
+            es quien te da de alta y lleva tu seguimiento.</p>
+            <p class="mt-2">{{ SITE_NAME }} es un producto de
+            <a class="text-brand-600" href="{{ SITE_PROVIDER_URL }}">{{ SITE_PROVIDER }}</a>, que desarrolla y
+            aloja la app y trata tus datos solo por encargo del centro. Los datos de su titular están
+            en su <a class="text-brand-600" href="{{ SITE_PROVIDER_URL }}/aviso-legal/">aviso legal</a>.</p>
+            <p class="mt-2">Contacto: <a class="text-brand-600" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>.</p>
         </section>
 
         <section>
@@ -46,11 +51,11 @@
 
         <section>
             <h2 class="text-base font-bold text-gray-900">Con quién se comparten</h2>
-            <p class="mt-2">No vendemos ni cedemos tus datos. Solo los tratan, por cuenta del
-            centro, los proveedores imprescindibles para que la app funcione: el alojamiento
-            de los servidores (Amazon Web Services) y el envío de avisos al móvil (Expo y
-            Apple Push Notification Service). Cada cliente solo puede ver su propia
-            información.</p>
+            <p class="mt-2">No vendemos ni cedemos tus datos. Solo los trata {{ SITE_PROVIDER }},
+            por encargo del centro, con los proveedores imprescindibles para que la app
+            funcione: el alojamiento de los servidores (Amazon Web Services) y el envío de
+            avisos al móvil (Expo y Apple Push Notification Service). Cada cliente solo puede
+            ver su propia información.</p>
         </section>
 
         <section>
@@ -71,7 +76,8 @@
             <h2 class="text-base font-bold text-gray-900">Tus derechos</h2>
             <p class="mt-2">Puedes acceder a tus datos, rectificarlos, suprimirlos, oponerte o
             limitar su tratamiento, pedir su portabilidad y retirar tu consentimiento
-            escribiendo a <a class="text-brand-600" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>.
+            pidiéndoselo a tu centro o escribiendo a
+            <a class="text-brand-600" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>.
             Si crees que no los hemos atendido bien, puedes reclamar ante la Agencia Española
             de Protección de Datos (aepd.es).</p>
         </section>
