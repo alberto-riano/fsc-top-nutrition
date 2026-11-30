@@ -12,6 +12,7 @@ urlpatterns = [
     ), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('perfil/', views.profile, name='profile'),
+    path('foto/<uuid:pk>/', views.avatar, name='avatar'),
     path('perfil/contrasena/', views.password_change, name='password_change'),
 
     # Invitación: el cliente establece su contraseña desde el enlace del entrenador.

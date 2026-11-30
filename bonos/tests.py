@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from centers.testing import make_center
 from clients.models import ClientProfile
 from .models import Bono, Session
 
@@ -12,7 +13,7 @@ User = get_user_model()
 
 
 def make_client_profile(email='c@demo.com'):
-    user = User.objects.create_user(username=email, email=email, password='x', role='cliente')
+    user = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente')
     return ClientProfile.objects.create(user=user, profile_type='completo')
 
 
@@ -63,8 +64,7 @@ class BonoStatusTests(TestCase):
 
 class MarkSessionTodayViewTests(TestCase):
     def setUp(self):
-        self.trainer = User.objects.create_user(
-            username='t@demo.com', email='t@demo.com', password='x', role='admin')
+        self.trainer = User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin')
         self.profile = make_client_profile('client2@demo.com')
 
     def test_mark_today_creates_session(self):

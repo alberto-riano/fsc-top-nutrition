@@ -3,8 +3,6 @@ URL configuration para TraCoach.
 """
 from django.contrib import admin
 from django.urls import path, include
-from django.conf import settings
-from django.conf.urls.static import static
 from django.views.generic import TemplateView
 from .health import healthz
 
@@ -25,6 +23,3 @@ urlpatterns = [
     path('legal/terminos/', TemplateView.as_view(
         template_name='legal/terms.html', extra_context={'updated': 'noviembre de 2026'}), name='terms'),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

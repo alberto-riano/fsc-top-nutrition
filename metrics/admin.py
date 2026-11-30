@@ -8,14 +8,16 @@ from .models import (
 
 @admin.register(Exercise)
 class ExerciseAdmin(admin.ModelAdmin):
-    list_display = ('name', 'order')
+    list_display = ('name', 'center', 'order')
+    list_filter = ('center',)
     list_editable = ('order',)
 
 
 @admin.register(EnduranceTestType)
 class EnduranceTestTypeAdmin(admin.ModelAdmin):
-    list_display = ('name', 'unit', 'lower_is_better', 'order')
+    list_display = ('name', 'center', 'unit', 'lower_is_better', 'order')
     list_editable = ('order',)
+    list_filter = ('center',)
 
 
 @admin.register(BodyMeasurement)

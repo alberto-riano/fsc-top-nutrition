@@ -32,7 +32,7 @@ def invite_message(user, invite_url):
     su contraseña y el usuario con el que entrará en la app. Con pasos
     numerados porque se lee en el móvil y de un vistazo.
     """
-    centre = getattr(settings, 'SITE_TAGLINE', '') or settings.SITE_NAME
+    centre = user.center.name if user.center else settings.SITE_NAME
     name = (user.first_name or '').strip()
     steps = []
     if settings.APP_DOWNLOAD_URL:
@@ -92,7 +92,7 @@ def suggest_username(base):
     return candidate
 
 
-def create_client_user(*, email, first_name, last_name, phone, password=None):
+def create_client_user(*, center, email, first_name, last_name, phone, password=None):
     """
     Crea el usuario (rol cliente) de un nuevo cliente. Si no se da contraseña,
     la cuenta queda inactiva hasta que el cliente la establezca por invitación.
@@ -104,6 +104,7 @@ def create_client_user(*, email, first_name, last_name, phone, password=None):
         last_name=last_name,
         phone=phone,
         role='cliente',
+        center=center,
         is_active=bool(password),
     )
     if password:

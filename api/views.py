@@ -185,13 +185,16 @@ class TrainerClientListView(generics.ListCreateAPIView):
 
     permission_classes = [IsTrainer]
     serializer_class = ClientListItemSerializer
-    queryset = ClientProfile.objects.select_related('user').prefetch_related('bonos__sessions')
+
+    def get_queryset(self):
+        return (ClientProfile.objects.for_user(self.request.user)
+                .select_related('user').prefetch_related('bonos__sessions'))
 
     def get_serializer_class(self):
         return TrainerClientCreateSerializer if self.request.method == 'POST' else ClientListItemSerializer
 
     def create(self, request, *args, **kwargs):
-        serializer = TrainerClientCreateSerializer(data=request.data)
+        serializer = TrainerClientCreateSerializer(data=request.data, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
         profile = serializer.save()
         data = ClientProfileSerializer(profile, context={'request': request}).data
@@ -267,7 +270,7 @@ class TrainerStrengthPRListView(TrainerClientMixin, generics.ListCreateAPIView):
 
     def create(self, request, *args, **kwargs):
         client = self.get_client()
-        serializer = TrainerStrengthPRCreateSerializer(data=request.data)
+        serializer = TrainerStrengthPRCreateSerializer(data=request.data, context={'client': client})
         serializer.is_valid(raise_exception=True)
         pr = serializer.save(client=client)
         previous = StrengthPR.objects.filter(client=client, exercise=pr.exercise).exclude(pk=pr.pk)
@@ -287,7 +290,7 @@ class TrainerEnduranceTestListView(TrainerClientMixin, generics.ListCreateAPIVie
 
     def create(self, request, *args, **kwargs):
         client = self.get_client()
-        serializer = TrainerEnduranceTestCreateSerializer(data=request.data)
+        serializer = TrainerEnduranceTestCreateSerializer(data=request.data, context={'client': client})
         serializer.is_valid(raise_exception=True)
         test = serializer.save(client=client)
         values = list(EnduranceTest.objects.filter(client=client, test_type=test.test_type)
@@ -339,10 +342,13 @@ class TrainerProductListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        qs = Product.objects.annotate(plans_count=Count('plan_products'))
+        qs = Product.objects.for_user(self.request.user).annotate(plans_count=Count('plan_products'))
         if self.request.query_params.get('all') != '1':
             qs = qs.filter(active=True)
         return qs
+
+    def perform_create(self, serializer):
+        serializer.save(center=self.request.user.center)
 
 
 class TrainerProductDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -353,7 +359,9 @@ class TrainerProductDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     permission_classes = [IsTrainer]
     serializer_class = ProductSerializer
-    queryset = Product.objects.annotate(plans_count=Count('plan_products'))
+
+    def get_queryset(self):
+        return Product.objects.for_user(self.request.user).annotate(plans_count=Count('plan_products'))
 
     def destroy(self, request, *args, **kwargs):
         product = self.get_object()
@@ -402,6 +410,6 @@ class TrainerCatalogView(APIView):
 
     def get(self, request):
         return Response({
-            'exercises': ExerciseSerializer(Exercise.objects.all(), many=True).data,
-            'test_types': EnduranceTestTypeSerializer(EnduranceTestType.objects.all(), many=True).data,
+            'exercises': ExerciseSerializer(Exercise.objects.for_user(request.user), many=True).data,
+            'test_types': EnduranceTestTypeSerializer(EnduranceTestType.objects.for_user(request.user), many=True).data,
         })

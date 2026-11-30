@@ -3,6 +3,8 @@ from datetime import date
 
 from django.db import models
 
+from centers.scoping import center_scoped
+
 # Tipos de sesión / bono, compartidos por ambos modelos.
 SESSION_TYPE_CHOICES = [
     ('individual', 'Individual'),
@@ -37,6 +39,8 @@ class Bono(models.Model):
 
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
+
+    objects = center_scoped('client__user__center')
 
     class Meta:
         verbose_name = 'Bono'
@@ -101,6 +105,8 @@ class Session(models.Model):
     notes = models.TextField('Notas del entrenador', blank=True)
 
     created_at = models.DateTimeField('Registrada', auto_now_add=True)
+
+    objects = center_scoped('bono__client__user__center')
 
     class Meta:
         verbose_name = 'Sesión'

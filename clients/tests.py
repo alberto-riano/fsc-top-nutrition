@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from centers.testing import make_center
 from bonos.models import Bono
 from metrics.models import BodyMeasurement
 from plans.models import Plan
@@ -11,11 +12,11 @@ User = get_user_model()
 
 
 def trainer():
-    return User.objects.create_user(username='t@demo.com', email='t@demo.com', password='x', role='admin')
+    return User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin')
 
 
 def client_profile(email='c@demo.com', profile_type='completo'):
-    u = User.objects.create_user(username=email, email=email, password='x', role='cliente')
+    u = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente')
     return ClientProfile.objects.create(user=u, profile_type=profile_type)
 
 

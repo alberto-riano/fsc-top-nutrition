@@ -19,7 +19,7 @@ class PlanAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('name', 'brand', 'url', 'active')
-    list_filter = ('active',)
+    list_display = ('name', 'brand', 'center', 'url', 'active')
+    list_filter = ('center', 'active')
     list_editable = ('active',)
     search_fields = ('name', 'brand', 'description')

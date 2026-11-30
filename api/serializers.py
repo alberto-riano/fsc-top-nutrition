@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from accounts.models import DeviceToken, User
+from centers.models import Center
 from bonos.models import Bono, Session
 from clients.models import ClientProfile
 from metrics.body_map import FIELD_NAMES
@@ -15,16 +16,24 @@ from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
 from plans.models import Plan, PlanProduct, Product
+from plans.services import pdf_url
+
+
+class CenterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Center
+        fields = ('id', 'name', 'slug', 'address', 'support_email')
 
 
 class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.ReadOnlyField()
     is_trainer = serializers.ReadOnlyField()
+    center = CenterSerializer(read_only=True)
 
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
-                  'display_name', 'is_trainer')
+                  'display_name', 'is_trainer', 'center')
 
 
 class ClientProfileSerializer(serializers.ModelSerializer):
@@ -187,12 +196,16 @@ def one_rep_max(weight, reps):
 class TrainerStrengthPRCreateSerializer(serializers.ModelSerializer):
     """Marca de fuerza. El ejercicio va por id o, si es nuevo, por nombre."""
 
-    exercise = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all(), required=False)
+    exercise = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.none(), required=False)
     exercise_name = serializers.CharField(max_length=80, required=False, allow_blank=True, write_only=True)
 
     class Meta:
         model = StrengthPR
         fields = ('exercise', 'exercise_name', 'weight_kg', 'reps', 'date')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['exercise'].queryset = Exercise.objects.for_user(self.context['client'].user)
 
     validate_date = staticmethod(_not_in_future)
 
@@ -211,8 +224,9 @@ class TrainerStrengthPRCreateSerializer(serializers.ModelSerializer):
         if not attrs.get('exercise'):
             if not name:
                 raise serializers.ValidationError({'exercise': 'Elige un ejercicio.'})
-            existing = Exercise.objects.filter(name__iexact=name).first()
-            attrs['exercise'] = existing or Exercise(name=name[:1].upper() + name[1:], order=999)
+            owner = self.context['client'].user
+            existing = Exercise.objects.for_user(owner).filter(name__iexact=name).first()
+            attrs['exercise'] = existing or Exercise(center=owner.center, name=name[:1].upper() + name[1:], order=999)
         return attrs
 
     def create(self, validated_data):
@@ -223,11 +237,15 @@ class TrainerStrengthPRCreateSerializer(serializers.ModelSerializer):
 
 
 class TrainerEnduranceTestCreateSerializer(serializers.ModelSerializer):
-    test_type = serializers.PrimaryKeyRelatedField(queryset=EnduranceTestType.objects.all())
+    test_type = serializers.PrimaryKeyRelatedField(queryset=EnduranceTestType.objects.none())
 
     class Meta:
         model = EnduranceTest
         fields = ('test_type', 'value', 'date')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['test_type'].queryset = EnduranceTestType.objects.for_user(self.context['client'].user)
 
     validate_date = staticmethod(_not_in_future)
 
@@ -305,11 +323,7 @@ class PlanSerializer(serializers.ModelSerializer):
         )
 
     def get_pdf_url(self, obj):
-        if not obj.pdf:
-            return None
-        request = self.context.get('request')
-        url = obj.pdf.url
-        return request.build_absolute_uri(url) if request else url
+        return pdf_url(obj, self.context.get('request'))
 
 
 class DeviceTokenSerializer(serializers.ModelSerializer):
@@ -410,6 +424,7 @@ class TrainerClientCreateSerializer(serializers.Serializer):
     @transaction.atomic
     def create(self, validated_data):
         user = create_client_user(
+            center=self.context['request'].user.center,
             email=validated_data['username'],
             first_name=validated_data['first_name'],
             last_name=validated_data['last_name'].strip(),
@@ -473,7 +488,8 @@ class TrainerPlanSerializer(serializers.ModelSerializer):
             seen.add(pid)
             note = str(raw.get('note') or '').strip()[:160]
             items.append((pid, note))
-        found = {str(p.id): p for p in Product.objects.filter(pk__in=[pid for pid, _ in items], active=True)}
+        found = {str(p.id): p for p in Product.objects.for_user(self.context['client'].user).filter(
+            pk__in=[pid for pid, _ in items], active=True)}
         missing = [pid for pid, _ in items if pid not in found]
         if missing:
             raise serializers.ValidationError('Algún producto ya no está en el catálogo. Vuelve a elegirlos.')
@@ -490,11 +506,7 @@ class TrainerPlanSerializer(serializers.ModelSerializer):
         return attrs
 
     def get_pdf_url(self, obj):
-        if not obj.pdf:
-            return None
-        request = self.context.get('request')
-        url = obj.pdf.url
-        return request.build_absolute_uri(url) if request else url
+        return pdf_url(obj, self.context.get('request'))
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

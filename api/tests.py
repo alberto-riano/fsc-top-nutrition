@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from centers.testing import make_center
 from clients.models import ClientProfile
 from metrics.models import BodyMeasurement
 from plans.models import Plan, Product
@@ -13,8 +14,8 @@ User = get_user_model()
 
 class TrainerApiTests(TestCase):
     def setUp(self):
-        trainer = User.objects.create_user(username='t', email='t@demo.com', password='x', role='admin')
-        client_user = User.objects.create_user(username='c', email='c@demo.com', password='x', role='cliente')
+        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.trainer = APIClient()
         self.trainer.force_authenticate(trainer)
@@ -110,9 +111,8 @@ class TrainerManagementTests(TestCase):
     """Bonos, marcas y altas de clientes desde la app del entrenador."""
 
     def setUp(self):
-        trainer = User.objects.create_user(username='t', email='t@demo.com', password='x', role='admin')
-        client_user = User.objects.create_user(
-            username='c', email='c@demo.com', password='x', role='cliente', first_name='Ana', phone='600111222')
+        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente', first_name='Ana', phone='600111222')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.api = APIClient()
         self.api.force_authenticate(trainer)
@@ -243,9 +243,8 @@ class AccountDeletionTests(TestCase):
     def setUp(self):
         from django.core.cache import cache
         cache.clear()  # el throttle de auth no debe arrastrarse entre tests
-        self.trainer = User.objects.create_user(username='t', email='t@demo.com', password='x', role='admin')
-        self.user = User.objects.create_user(
-            username='c', email='ana', password='secreta-123', role='cliente', first_name='Ana', last_name='López')
+        self.trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        self.user = User.objects.create_user(center=make_center(), username='c', email='ana', password='secreta-123', role='cliente', first_name='Ana', last_name='López')
         self.profile = ClientProfile.objects.create(user=self.user, profile_type='completo')
         self.api = APIClient()
         self.api.force_authenticate(self.user)
@@ -312,7 +311,7 @@ class AccountDeletionTests(TestCase):
         self.assertEqual(res.status_code, 400)
         self.assertTrue(User.objects.filter(pk=self.trainer.pk).exists())
 
-        User.objects.create_user(username='t2', email='t2@demo.com', password='x', role='admin')
+        User.objects.create_user(center=make_center(), username='t2', email='t2@demo.com', password='x', role='admin')
         res = api.post('/api/v1/me/delete/', {'password': 'x'}, format='json')
         self.assertEqual(res.status_code, 204)
         self.assertFalse(User.objects.filter(pk=self.trainer.pk).exists())

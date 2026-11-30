@@ -20,7 +20,7 @@ def _detail_url(client_pk):
 
 @trainer_required
 def bono_create(request, client_pk):
-    client = get_object_or_404(ClientProfile, pk=client_pk)
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
         form = BonoForm(request.POST)
         if form.is_valid():
@@ -36,7 +36,7 @@ def bono_create(request, client_pk):
 
 @trainer_required
 def bono_edit(request, pk):
-    bono = get_object_or_404(Bono.objects.select_related('client'), pk=pk)
+    bono = get_object_or_404(Bono.objects.for_user(request.user).select_related('client'), pk=pk)
     if request.method == 'POST':
         form = BonoForm(request.POST, instance=bono)
         if form.is_valid():
@@ -51,7 +51,7 @@ def bono_edit(request, pk):
 @trainer_required
 @require_POST
 def bono_archive(request, pk):
-    bono = get_object_or_404(Bono, pk=pk)
+    bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)
     bono.archived = not bono.archived
     bono.save(update_fields=['archived'])
     messages.success(request, 'Bono archivado.' if bono.archived else 'Bono reactivado.')
@@ -61,7 +61,7 @@ def bono_archive(request, pk):
 @trainer_required
 @require_POST
 def bono_delete(request, pk):
-    bono = get_object_or_404(Bono, pk=pk)
+    bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)
     client_id = bono.client_id
     bono.delete()
     messages.success(request, 'Bono eliminado.')
@@ -72,7 +72,7 @@ def bono_delete(request, pk):
 @require_POST
 def mark_session_today(request, client_pk):
     """Registra una sesión de hoy en el bono activo (2 clics desde la ficha)."""
-    client = get_object_or_404(ClientProfile, pk=client_pk)
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     bono = client.active_bono
     if bono is None:
         messages.error(request, 'No hay ningún bono activo con sesiones disponibles.')
@@ -93,7 +93,7 @@ def mark_session_today(request, client_pk):
 
 @trainer_required
 def session_create(request, client_pk):
-    client = get_object_or_404(ClientProfile, pk=client_pk)
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
         form = SessionForm(request.POST, client=client)
         if form.is_valid():
@@ -119,7 +119,7 @@ def session_create(request, client_pk):
 @require_POST
 def session_delete(request, pk):
     """Borra una sesión mal apuntada; el contador del bono se restaura solo."""
-    session = get_object_or_404(Session.objects.select_related('bono'), pk=pk)
+    session = get_object_or_404(Session.objects.for_user(request.user).select_related('bono'), pk=pk)
     client_id = session.bono.client_id
     session.delete()
     messages.success(request, 'Sesión eliminada. El contador del bono se ha restaurado.')

@@ -3,6 +3,17 @@
 Todas las novedades relevantes de TraCoach (FSC Top Nutrition). Sigue
 [Semantic Versioning](https://semver.org/lang/es/).
 
+## Sin versión
+
+### Añadido
+- **Centros** (`centers`): cada usuario pertenece a un centro y solo ve a sus
+  clientes, productos, ejercicios y tests propios. Lo que ya existía pasa al
+  primer centro. `/admin/` es solo para la plataforma (superusuario).
+
+### Seguridad
+- Los PDFs y las fotos dejan de ser públicos: pasan por vistas con permisos, y la
+  app recibe enlaces firmados que caducan a las 12 h.
+
 ## [1.0.0] - 2026-07-29
 
 Primera versión. App single-tenant de seguimiento de entrenamiento personal.

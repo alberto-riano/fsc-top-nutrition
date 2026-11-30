@@ -3,6 +3,8 @@ from datetime import date
 
 from django.db import models
 
+from centers.scoping import center_scoped
+
 
 class Plan(models.Model):
     """
@@ -42,6 +44,8 @@ class Plan(models.Model):
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
 
+    objects = center_scoped('client__user__center')
+
     class Meta:
         verbose_name = 'Plan'
         verbose_name_plural = 'Planes'
@@ -67,6 +71,12 @@ class Product(models.Model):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    center = models.ForeignKey(
+        'centers.Center',
+        on_delete=models.CASCADE,
+        related_name='products',
+        verbose_name='Centro',
+    )
     name = models.CharField('Nombre', max_length=120)
     brand = models.CharField('Marca', max_length=80, blank=True)
     description = models.CharField('Descripción', max_length=255, blank=True)
@@ -77,6 +87,8 @@ class Product(models.Model):
 
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
+
+    objects = center_scoped('center')
 
     class Meta:
         verbose_name = 'Producto'

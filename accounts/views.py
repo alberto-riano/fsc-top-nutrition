@@ -1,11 +1,16 @@
+import mimetypes
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
-from django.shortcuts import redirect, render
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import urlsafe_base64_decode
 
 from .forms import ProfileForm, StyledPasswordChangeForm, StyledSetPasswordForm
+
+AVATAR_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
 
 
 @login_required
@@ -20,6 +25,25 @@ def profile(request):
     else:
         form = ProfileForm(instance=request.user)
     return render(request, 'accounts/profile.html', {'form': form})
+
+
+@login_required
+def avatar(request, pk):
+    """Foto de un usuario: la ve él mismo y los entrenadores de su centro."""
+    users = get_user_model().objects.filter(center_id=request.user.center_id, center__isnull=False)
+    user = request.user if pk == request.user.pk else get_object_or_404(users, pk=pk)
+    if user.pk != request.user.pk and not request.user.is_trainer:
+        raise Http404
+    # El tipo sale de la extensión: solo se sirven imágenes, nunca HTML ni SVG.
+    content_type = mimetypes.guess_type(user.avatar.name)[0] if user.avatar else None
+    if content_type not in AVATAR_TYPES:
+        raise Http404
+    try:
+        response = FileResponse(user.avatar.open('rb'), content_type=content_type)
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    response['Cache-Control'] = 'private, max-age=300'
+    return response
 
 
 @login_required

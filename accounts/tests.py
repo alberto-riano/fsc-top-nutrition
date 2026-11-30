@@ -2,27 +2,25 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from centers.testing import make_center
+
 User = get_user_model()
 
 
 class EmailLoginTests(TestCase):
     def test_email_is_normalized_lowercase(self):
-        user = User.objects.create_user(
-            username='u1', email='MiXeD@Example.COM', password='x', role='cliente')
+        user = User.objects.create_user(center=make_center(), username='u1', email='MiXeD@Example.COM', password='x', role='cliente')
         user.refresh_from_db()
         self.assertEqual(user.email, 'mixed@example.com')
 
     def test_login_by_email_case_insensitive(self):
-        User.objects.create_user(
-            username='u2', email='trainer@tracoach.com', password='secret123', role='admin')
+        User.objects.create_user(center=make_center(), username='u2', email='trainer@tracoach.com', password='secret123', role='admin')
         ok = self.client.login(username='TRAINER@tracoach.com', password='secret123')
         self.assertTrue(ok)
 
     def test_role_helpers(self):
-        trainer = User.objects.create_user(
-            username='t', email='t@t.com', password='x', role='admin')
-        client_user = User.objects.create_user(
-            username='c', email='c@c.com', password='x', role='cliente')
+        trainer = User.objects.create_user(center=make_center(), username='t', email='t@t.com', password='x', role='admin')
+        client_user = User.objects.create_user(center=make_center(), username='c', email='c@c.com', password='x', role='cliente')
         self.assertTrue(trainer.is_trainer)
         self.assertFalse(trainer.is_client)
         self.assertTrue(client_user.is_client)

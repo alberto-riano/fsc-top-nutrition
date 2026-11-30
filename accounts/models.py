@@ -7,8 +7,8 @@ import uuid
 class User(AbstractUser):
     """
     Usuario personalizado con login por email y dos roles: el entrenador
-    (admin) y el cliente. App single-tenant: no hay pertenencia a ningún
-    centro, solo el rol distingue el acceso.
+    (admin) y el cliente. Cada uno pertenece a un centro y solo ve lo de ese
+    centro; únicamente un superusuario (la plataforma) puede no tener ninguno.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # Email como identidad de login (único, obligatorio). El username se conserva
@@ -26,12 +26,28 @@ class User(AbstractUser):
         default='cliente',
     )
 
+    center = models.ForeignKey(
+        'centers.Center',
+        on_delete=models.PROTECT,
+        related_name='users',
+        null=True,
+        blank=True,
+        verbose_name='Centro',
+    )
+
     phone = models.CharField('Teléfono', max_length=20, blank=True)
     avatar = models.ImageField('Foto', upload_to='avatars/', blank=True)
 
     class Meta:
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(center__isnull=False) | models.Q(is_superuser=True),
+                name='user_has_center_unless_superuser',
+                violation_error_message='Elige el centro del usuario.',
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         # Normalizar email a minúsculas para que el login case-insensitive no
@@ -45,8 +61,8 @@ class User(AbstractUser):
 
     @property
     def is_trainer(self):
-        """Entrenador/administrador (acceso total)."""
-        return self.role == 'admin' or self.is_superuser
+        """Entrenador de su centro. Un superusuario sin centro solo usa /admin/."""
+        return self.center_id is not None and (self.role == 'admin' or self.is_superuser)
 
     @property
     def is_client(self):

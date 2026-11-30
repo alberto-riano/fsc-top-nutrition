@@ -9,5 +9,6 @@ urlpatterns = [
     path('<uuid:pk>/editar/', views.plan_edit, name='edit'),
     path('<uuid:pk>/archivar/', views.plan_archive, name='archive'),
     path('<uuid:pk>/borrar/', views.plan_delete, name='delete'),
+    path('archivo/<str:token>/', views.plan_file, name='file'),
     path('<uuid:pk>/descargar/', views.plan_download, name='download'),
 ]

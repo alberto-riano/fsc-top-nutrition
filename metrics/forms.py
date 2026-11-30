@@ -1,7 +1,9 @@
 from django import forms
 
 from .body_map import POINTS
-from .models import BodyMeasurement, StrengthPR, EnduranceTest, CircumferenceMeasurement
+from .models import (
+    BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
+)
 
 INPUT = (
     'block w-full rounded-xl border-gray-300 bg-white px-3 py-2.5 '
@@ -34,8 +36,9 @@ class StrengthPRForm(forms.ModelForm):
         fields = ['exercise', 'date', 'weight_kg', 'reps']
         widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, center, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['exercise'].queryset = Exercise.objects.for_center(center.pk)
         _style(self.fields)
 
 
@@ -45,8 +48,9 @@ class EnduranceTestForm(forms.ModelForm):
         fields = ['test_type', 'date', 'value']
         widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, center, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['test_type'].queryset = EnduranceTestType.objects.for_center(center.pk)
         _style(self.fields)
 
 

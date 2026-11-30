@@ -19,7 +19,7 @@ def client_list(request):
     profile_type = request.GET.get('tipo') or ''
     show = request.GET.get('estado') or 'activos'
 
-    clients = ClientProfile.objects.select_related('user').prefetch_related('bonos__sessions')
+    clients = ClientProfile.objects.for_user(request.user).select_related('user').prefetch_related('bonos__sessions')
     if q:
         clients = clients.filter(
             Q(user__first_name__icontains=q)
@@ -56,6 +56,7 @@ def client_create(request):
         if form.is_valid():
             with transaction.atomic():
                 user = create_client_user(
+                    center=request.user.center,
                     email=form.cleaned_data['username'],
                     first_name=form.cleaned_data['first_name'],
                     last_name=form.cleaned_data['last_name'],
@@ -78,7 +79,7 @@ def client_create(request):
 
 @trainer_required
 def client_edit(request, pk):
-    profile = get_object_or_404(ClientProfile.objects.select_related('user'), pk=pk)
+    profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
     if request.method == 'POST':
         form = ClientForm(request.POST, instance=profile)
         if form.is_valid():
@@ -103,7 +104,7 @@ def client_edit(request, pk):
 
 @trainer_required
 def client_invite_link(request, pk):
-    profile = get_object_or_404(ClientProfile.objects.select_related('user'), pk=pk)
+    profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
     url = invitation_url(request, profile.user)
     context = {
         'client': profile,
@@ -116,7 +117,7 @@ def client_invite_link(request, pk):
 @trainer_required
 def questionnaire_edit(request, pk):
     """Cuestionario inicial de futbolistas: se crea la primera vez que se edita."""
-    client = get_object_or_404(ClientProfile, pk=pk)
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=pk)
     questionnaire, _ = PlayerQuestionnaire.objects.get_or_create(client=client)
     if request.method == 'POST':
         form = PlayerQuestionnaireForm(request.POST, instance=questionnaire)
@@ -131,7 +132,7 @@ def questionnaire_edit(request, pk):
 
 @trainer_required
 def client_detail(request, pk):
-    profile = get_object_or_404(ClientProfile.objects.select_related('user'), pk=pk)
+    profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
     tab = request.GET.get('tab') or 'resumen'
 
     bonos = list(profile.bonos.prefetch_related('sessions').all())
@@ -158,8 +159,8 @@ def client_detail(request, pk):
         'plans': list(profile.plans.all()),
         'questionnaire': getattr(profile, 'questionnaire', None),
         # Catálogos para los formularios rápidos
-        'exercises': list(Exercise.objects.all()),
-        'test_types': list(EnduranceTestType.objects.all()),
+        'exercises': list(Exercise.objects.for_user(request.user)),
+        'test_types': list(EnduranceTestType.objects.for_user(request.user)),
         # Gráficas (dicts; la plantilla las incrusta con json_script)
         'body_chart': charts.body_series(profile),
         'strength_chart': charts.strength_series(profile),

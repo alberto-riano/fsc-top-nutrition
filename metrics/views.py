@@ -14,10 +14,10 @@ def _detail(client_pk, tab='metricas'):
     return redirect(f"{reverse('clients:detail', kwargs={'pk': client_pk})}?tab={tab}")
 
 
-def _quick_add(request, client_pk, form_class, template, title):
-    client = get_object_or_404(ClientProfile, pk=client_pk)
+def _quick_add(request, client_pk, form_class, template, title, **form_kwargs):
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
-        form = form_class(request.POST)
+        form = form_class(request.POST, **form_kwargs)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.client = client
@@ -25,7 +25,7 @@ def _quick_add(request, client_pk, form_class, template, title):
             messages.success(request, f'{title} registrado.')
             return _detail(client_pk)
     else:
-        form = form_class()
+        form = form_class(**form_kwargs)
     return render(request, template, {'form': form, 'client': client, 'title': title})
 
 
@@ -38,18 +38,18 @@ def body_create(request, client_pk):
 @trainer_required
 def pr_create(request, client_pk):
     return _quick_add(request, client_pk, StrengthPRForm,
-                      'metrics/pr_form.html', 'Récord de fuerza')
+                      'metrics/pr_form.html', 'Récord de fuerza', center=request.user.center)
 
 
 @trainer_required
 def test_create(request, client_pk):
     return _quick_add(request, client_pk, EnduranceTestForm,
-                      'metrics/test_form.html', 'Test de resistencia')
+                      'metrics/test_form.html', 'Test de resistencia', center=request.user.center)
 
 
 @trainer_required
 def circumference_create(request, client_pk):
-    client = get_object_or_404(ClientProfile, pk=client_pk)
+    client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     last = client.circumference_measurements.first()
     if request.method == 'POST':
         form = CircumferenceMeasurementForm(request.POST)
@@ -81,7 +81,7 @@ def circumference_create(request, client_pk):
 @trainer_required
 @require_POST
 def body_delete(request, pk):
-    obj = get_object_or_404(BodyMeasurement, pk=pk)
+    obj = get_object_or_404(BodyMeasurement.objects.for_user(request.user), pk=pk)
     client_id = obj.client_id
     obj.delete()
     messages.success(request, 'Medición eliminada.')
@@ -91,7 +91,7 @@ def body_delete(request, pk):
 @trainer_required
 @require_POST
 def pr_delete(request, pk):
-    obj = get_object_or_404(StrengthPR, pk=pk)
+    obj = get_object_or_404(StrengthPR.objects.for_user(request.user), pk=pk)
     client_id = obj.client_id
     obj.delete()
     messages.success(request, 'Récord eliminado.')
@@ -101,7 +101,7 @@ def pr_delete(request, pk):
 @trainer_required
 @require_POST
 def test_delete(request, pk):
-    obj = get_object_or_404(EnduranceTest, pk=pk)
+    obj = get_object_or_404(EnduranceTest.objects.for_user(request.user), pk=pk)
     client_id = obj.client_id
     obj.delete()
     messages.success(request, 'Test eliminado.')
@@ -111,7 +111,7 @@ def test_delete(request, pk):
 @trainer_required
 @require_POST
 def circumference_delete(request, pk):
-    obj = get_object_or_404(CircumferenceMeasurement, pk=pk)
+    obj = get_object_or_404(CircumferenceMeasurement.objects.for_user(request.user), pk=pk)
     client_id = obj.client_id
     obj.delete()
     messages.success(request, 'Medidas eliminadas.')

@@ -8,6 +8,7 @@ import os
 from django.core.management.base import BaseCommand
 
 from accounts.models import User
+from centers.models import first_center
 
 
 class Command(BaseCommand):
@@ -28,6 +29,7 @@ class Command(BaseCommand):
             defaults={
                 'username': username,
                 'role': 'admin',
+                'center': first_center(),
                 'first_name': 'Entrenador',
                 'is_staff': True,
                 'is_superuser': True,
@@ -45,6 +47,9 @@ class Command(BaseCommand):
             if user.role != 'admin':
                 user.role = 'admin'
                 changed.append('role')
+            if user.center_id is None:
+                user.center = first_center()
+                changed.append('center')
             if not user.is_staff:
                 user.is_staff = True
                 changed.append('is_staff')

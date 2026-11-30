@@ -4,6 +4,8 @@ from datetime import date
 from django.conf import settings
 from django.db import models
 
+from centers.scoping import center_scoped
+
 
 class ClientProfile(models.Model):
     """
@@ -55,6 +57,8 @@ class ClientProfile(models.Model):
 
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
+
+    objects = center_scoped('user__center')
 
     class Meta:
         verbose_name = 'Cliente'

@@ -3,6 +3,8 @@ from datetime import date
 
 from django.db import models
 
+from centers.scoping import center_scoped
+
 from .body_map import POINTS
 
 
@@ -33,6 +35,8 @@ class BodyMeasurement(models.Model):
 
     notes = models.CharField('Notas', max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = center_scoped('client__user__center')
 
     class Meta:
         verbose_name = 'Medición corporal'
@@ -69,6 +73,8 @@ class CircumferenceMeasurement(models.Model):
     notes = models.CharField('Notas', max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = center_scoped('client__user__center')
+
     class Meta:
         verbose_name = 'Medida corporal (perímetros)'
         verbose_name_plural = 'Medidas corporales (perímetros)'
@@ -87,16 +93,32 @@ class CircumferenceMeasurement(models.Model):
 class Exercise(models.Model):
     """
     Catálogo de ejercicios de fuerza. Se siembra con los habituales y el
-    entrenador puede añadir los suyos desde /admin/.
+    entrenador puede añadir los suyos, que solo ve su centro.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField('Ejercicio', max_length=80, unique=True)
+    center = models.ForeignKey(
+        'centers.Center',
+        on_delete=models.CASCADE,
+        related_name='exercises',
+        null=True,
+        blank=True,
+        verbose_name='Centro',
+        help_text='Vacío = común a todos los centros.',
+    )
+    name = models.CharField('Ejercicio', max_length=80)
     order = models.PositiveIntegerField('Orden', default=0)
+
+    objects = center_scoped('center', shared=True)
 
     class Meta:
         verbose_name = 'Ejercicio'
         verbose_name_plural = 'Ejercicios'
         ordering = ['order', 'name']
+        constraints = [
+            models.UniqueConstraint(fields=['center', 'name'], name='unique_exercise_per_center'),
+            models.UniqueConstraint(
+                fields=['name'], condition=models.Q(center__isnull=True), name='unique_common_exercise'),
+        ]
 
     def __str__(self):
         return self.name
@@ -124,6 +146,8 @@ class StrengthPR(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = center_scoped('client__user__center')
+
     class Meta:
         verbose_name = 'Récord de fuerza'
         verbose_name_plural = 'Récords de fuerza'
@@ -136,7 +160,7 @@ class StrengthPR(models.Model):
 class EnduranceTestType(models.Model):
     """
     Catálogo de tests de resistencia / físicos. Se siembra con los habituales
-    (incluidos los de fútbol) y es ampliable desde /admin/.
+    (incluidos los de fútbol) y es ampliable por centro desde /admin/.
     """
     UNIT_SECONDS = 'segundos'
     UNIT_REPS = 'repeticiones'
@@ -148,16 +172,32 @@ class EnduranceTestType(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField('Test', max_length=80, unique=True)
+    center = models.ForeignKey(
+        'centers.Center',
+        on_delete=models.CASCADE,
+        related_name='test_types',
+        null=True,
+        blank=True,
+        verbose_name='Centro',
+        help_text='Vacío = común a todos los centros.',
+    )
+    name = models.CharField('Test', max_length=80)
     unit = models.CharField('Unidad', max_length=20, choices=UNIT_CHOICES, default=UNIT_SECONDS)
     # Para segundos/metros/reps a veces "más" es mejor y a veces "menos" (sprint).
     lower_is_better = models.BooleanField('Menos es mejor', default=False)
     order = models.PositiveIntegerField('Orden', default=0)
 
+    objects = center_scoped('center', shared=True)
+
     class Meta:
         verbose_name = 'Tipo de test'
         verbose_name_plural = 'Tipos de test'
         ordering = ['order', 'name']
+        constraints = [
+            models.UniqueConstraint(fields=['center', 'name'], name='unique_test_type_per_center'),
+            models.UniqueConstraint(
+                fields=['name'], condition=models.Q(center__isnull=True), name='unique_common_test_type'),
+        ]
 
     def __str__(self):
         return self.name
@@ -187,6 +227,8 @@ class EnduranceTest(models.Model):
     value = models.DecimalField('Valor', max_digits=8, decimal_places=1)
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = center_scoped('client__user__center')
 
     class Meta:
         verbose_name = 'Test de resistencia'

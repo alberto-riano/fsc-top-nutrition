@@ -29,5 +29,10 @@ class IsTrainer(BasePermission):
 class TrainerClientMixin:
     """Resuelve el `ClientProfile` indicado en la URL para los endpoints de entrenador."""
 
+    def initial(self, request, *args, **kwargs):
+        # Antes de mirar los datos: el cliente de otro centro no existe para nadie más.
+        super().initial(request, *args, **kwargs)
+        self.get_client()
+
     def get_client(self):
-        return get_object_or_404(ClientProfile, pk=self.kwargs['client_pk'])
+        return get_object_or_404(ClientProfile.objects.for_user(self.request.user), pk=self.kwargs['client_pk'])

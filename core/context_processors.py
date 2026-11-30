@@ -10,13 +10,16 @@ from .version import VERSION
 
 
 def branding(request):
+    user = getattr(request, 'user', None)
+    center = user.center if user is not None and user.is_authenticated else None
     return {
         'SITE_NAME': getattr(settings, 'SITE_NAME', 'TraCoach'),
-        'SITE_TAGLINE': getattr(settings, 'SITE_TAGLINE', ''),
+        # Con sesión iniciada, los datos del centro del usuario; sin ella, los del .env.
+        'SITE_TAGLINE': center.name if center else getattr(settings, 'SITE_TAGLINE', ''),
         'APP_VERSION': VERSION,
         'APP_BUILD': getattr(settings, 'APP_BUILD', ''),
-        'SUPPORT_EMAIL': getattr(settings, 'SUPPORT_EMAIL', ''),
-        'SITE_ADDRESS': getattr(settings, 'SITE_ADDRESS', ''),
+        'SUPPORT_EMAIL': (center and center.support_email) or getattr(settings, 'SUPPORT_EMAIL', ''),
+        'SITE_ADDRESS': center.address if center else getattr(settings, 'SITE_ADDRESS', ''),
         'SITE_PROVIDER': getattr(settings, 'SITE_PROVIDER', ''),
         'SITE_PROVIDER_URL': getattr(settings, 'SITE_PROVIDER_URL', ''),
     }

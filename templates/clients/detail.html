@@ -15,7 +15,7 @@
     <!-- Cabecera del cliente -->
     <div class="card p-5 flex flex-col sm:flex-row sm:items-center gap-4">
         {% if client.user.avatar %}
-        <img src="{{ client.user.avatar.url }}" class="h-16 w-16 rounded-2xl object-cover" alt="">
+        <img src="{% url 'accounts:avatar' client.user.pk %}" class="h-16 w-16 rounded-2xl object-cover" alt="">
         {% else %}
         <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
             <span class="text-xl font-extrabold text-black">{{ client.initials }}</span>

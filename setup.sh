@@ -242,8 +242,6 @@ server {
     server_name ${SERVER_NAME};
     client_max_body_size 20M;
 
-    location /media/ { alias ${PROJECT_DIR}/media/; }
-
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host \$host;

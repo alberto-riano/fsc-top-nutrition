@@ -19,10 +19,10 @@ logger = logging.getLogger(__name__)
 
 
 def other_trainers(user):
-    """Entrenadores activos distintos de `user`."""
+    """Entrenadores activos del mismo centro, distintos de `user`."""
     User = get_user_model()
     return (
-        User.objects.filter(is_active=True)
+        User.objects.filter(is_active=True, center_id=user.center_id, center__isnull=False)
         .filter(Q(role='admin') | Q(is_superuser=True))
         .exclude(pk=user.pk)
     )

@@ -5,7 +5,7 @@ Aplicación web de seguimiento de entrenamiento personal para **FSC Top Nutritio
 bonos, métricas de progreso y planes; cada cliente ve **solo sus datos** desde el
 móvil.
 
-Es una app **single-tenant** (un centro, un entrenador) construida con Django,
+Es una app **multicentro** (cada usuario es de un centro y solo ve lo suyo; ver `centers/`) construida con Django,
 Tailwind CSS y Alpine.js, con tema oscuro verde/negro y PWA para instalar en el móvil.
 
 ## Características

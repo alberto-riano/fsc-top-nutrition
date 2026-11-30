@@ -1,8 +1,8 @@
 """
 Django settings para TraCoach (FSC Top Nutrition).
 
-App single-tenant (un solo centro, un solo entrenador/admin). Pensada para
-reutilizar las mismas convenciones que el resto de verticales: python-dotenv,
+Multicentro: cada usuario pertenece a un centro y solo ve lo suyo (centers/).
+Mismas convenciones que el resto de verticales: python-dotenv,
 usuario custom con login por email, WhiteNoise y PostgreSQL en producción.
 """
 
@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     # Apps propias
+    'centers',
     'accounts',
     'clients',
     'bonos',
@@ -159,7 +160,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
-# Media files
+# Archivos subidos. MEDIA_URL no se sirve: las fotos y los PDFs pasan por vistas que
+# comprueban quién los pide (accounts:avatar, plans:download y plans:file).
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 

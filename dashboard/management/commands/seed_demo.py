@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
+from centers.models import first_center
 from bonos.models import Bono, Session
 from clients.models import ClientProfile
 from metrics.models import (BodyMeasurement, Exercise, StrengthPR,
@@ -75,7 +76,7 @@ class Command(BaseCommand):
         admin, created = User.objects.get_or_create(
             email='admin@tracoach.local',
             defaults={'username': 'admin@tracoach.local', 'role': 'admin',
-                      'first_name': 'Entrenador', 'is_staff': True, 'is_superuser': True})
+                      'first_name': 'Entrenador', 'center': first_center(), 'is_staff': True, 'is_superuser': True})
         if created:
             admin.set_password('admin')
             admin.save()
@@ -86,7 +87,7 @@ class Command(BaseCommand):
         admin, created = User.objects.get_or_create(
             email='admin',
             defaults={'username': 'admin-quick', 'role': 'admin',
-                      'first_name': 'Admin', 'is_staff': True, 'is_superuser': True})
+                      'first_name': 'Admin', 'center': first_center(), 'is_staff': True, 'is_superuser': True})
         if created:
             admin.set_password('admin')
             admin.save()
@@ -112,7 +113,7 @@ class Command(BaseCommand):
             user = User.objects.filter(email__iexact=legacy_email).first()
             migrating = user is not None
         if user is None:
-            user = User(username=f'demo-{username}', role='cliente',
+            user = User(username=f'demo-{username}', role='cliente', center=first_center(),
                         first_name=first, last_name=last, phone=phone, is_active=True)
             user.email = username
             user.set_password(username)
