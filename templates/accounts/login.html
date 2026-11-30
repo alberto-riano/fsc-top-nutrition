@@ -7,7 +7,6 @@
     <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <img src="{% static 'img/brand/icon-192.png' %}" alt="{{ SITE_NAME }}" class="mx-auto h-16 w-16 rounded-2xl shadow-glow">
         <h1 class="mt-5 text-4xl font-extrabold text-gray-900">{{ SITE_NAME }}</h1>
-        <p class="mt-1 text-sm font-medium text-brand-600 uppercase tracking-widest">{{ SITE_TAGLINE }}</p>
     </div>
 
     <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-md">
@@ -19,7 +18,6 @@
             {% endif %}
 
             <form class="space-y-5" method="post">
-                {% csrf_token %}
                 <div>
                     <label for="username" class="label">Usuario</label>
                     <input id="username" name="username" type="text" autocomplete="username" required
@@ -33,6 +31,7 @@
                     <input id="password" name="password" type="password" autocomplete="current-password" required class="input">
                 </div>
                 <button type="submit" class="btn-primary w-full">Iniciar sesión</button>
+                {% csrf_token %}
             </form>
         </div>
         <p class="mt-8 text-center text-xs text-gray-500">

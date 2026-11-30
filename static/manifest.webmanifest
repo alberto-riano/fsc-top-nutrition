@@ -1,7 +1,7 @@
 {
   "name": "TraCoach",
   "short_name": "TraCoach",
-  "description": "Seguimiento de entrenamiento personal · TraCoach (FSC Top Nutrition).",
+  "description": "Seguimiento de entrenamiento personal · TraCoach.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
