@@ -71,9 +71,12 @@ def app_theme(color):
     """Los colores de marca de la app en sus dos temas; None = los de TraCoach."""
     if not color:
         return None
-    dark = readable(color, APP_DARK_SURFACE, WHITE)
-    light = readable(color, APP_LIGHT_SURFACE, BLACK)
+    # La marca se lee también sobre su propio fondo suave (chips y avatares).
+    dark_soft = mix(APP_DARK_SURFACE, color, 0.24)
+    dark = readable(readable(color, APP_DARK_SURFACE, WHITE), dark_soft, WHITE)
+    light_soft = mix(APP_LIGHT_SURFACE, color, 0.14)
+    light = readable(readable(color, APP_LIGHT_SURFACE, BLACK), light_soft, BLACK)
     return {
-        'dark': {'brand': dark, 'onBrand': text_on(dark), 'brandSoft': mix(APP_DARK_SURFACE, color, 0.24)},
-        'light': {'brand': light, 'onBrand': text_on(light), 'brandSoft': mix(APP_LIGHT_SURFACE, color, 0.14)},
+        'dark': {'brand': dark, 'onBrand': text_on(dark), 'brandSoft': dark_soft},
+        'light': {'brand': light, 'onBrand': text_on(light), 'brandSoft': light_soft},
     }

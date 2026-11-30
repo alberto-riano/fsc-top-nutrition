@@ -413,3 +413,4 @@ class PanelTests(CenterTestCase):
             self.assertGreaterEqual(contrast(web[600], '#ffffff'), 4.5, color)
             for tone in app.values():
                 self.assertGreaterEqual(contrast(tone['brand'], tone['onBrand']), 4.5, color)
+                self.assertGreaterEqual(contrast(tone['brand'], tone['brandSoft']), 4.5, color)
