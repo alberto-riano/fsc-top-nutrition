@@ -219,6 +219,8 @@ SITE_ADDRESS = os.environ.get('SITE_ADDRESS', 'C. de la Libertad, 59, 28100 Alco
 # del centro; los datos del titular están en el aviso legal de su web.
 SITE_PROVIDER = os.environ.get('SITE_PROVIDER') or 'Trackaria'
 SITE_PROVIDER_URL = (os.environ.get('SITE_PROVIDER_URL') or 'https://www.trackaria.com').rstrip('/')
+# La web de TraCoach: qué es, privacidad y términos.
+SITE_PRODUCT_URL = f'{SITE_PROVIDER_URL}/coach'
 
 # Email (reset de contraseña, invitaciones). Se activa el backend SMTP solo si
 # hay endpoint Y credenciales; si no, cae al backend de consola (útil en local).

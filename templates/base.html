@@ -106,9 +106,9 @@
                     <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
                         <span>© {% now "Y" %} {{ SITE_NAME }}{% if CENTER %} · {{ CENTER.name }}{% endif %}</span>
                         <div class="flex items-center gap-4">
-                            <a href="{% url 'privacy' %}" class="hover:text-gray-800 transition-colors">Privacidad</a>
-                            <a href="{% url 'terms' %}" class="hover:text-gray-800 transition-colors">Términos</a>
-                            <a href="{{ SITE_PROVIDER_URL }}" target="_blank" rel="noopener" class="hover:text-gray-800 transition-colors">by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
+                            <a href="{% url 'privacy' %}" target="_blank" rel="noopener" class="hover:text-gray-800 transition-colors">Privacidad</a>
+                            <a href="{% url 'terms' %}" target="_blank" rel="noopener" class="hover:text-gray-800 transition-colors">Términos</a>
+                            <a href="{{ SITE_PRODUCT_URL }}/" target="_blank" rel="noopener" class="hover:text-gray-800 transition-colors">by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
                         </div>
                     </div>
                 </footer>

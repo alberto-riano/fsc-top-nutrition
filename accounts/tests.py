@@ -44,3 +44,10 @@ class ProfileAccessTests(TestCase):
         resp = self.client.get(reverse('accounts:profile'))
         self.assertEqual(resp.status_code, 302)
         self.assertIn(reverse('accounts:login'), resp.url)
+
+
+class LegalTests(TestCase):
+    def test_legal_texts_live_on_the_product_site(self):
+        for name, page in (('privacy', 'privacidad'), ('terms', 'terminos')):
+            resp = self.client.get(reverse(name))
+            self.assertRedirects(resp, f'https://www.trackaria.com/coach/{page}/', fetch_redirect_response=False)

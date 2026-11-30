@@ -15,12 +15,8 @@ def branding(request):
     return {
         'CENTER': center,
         'SITE_NAME': getattr(settings, 'SITE_NAME', 'TraCoach'),
-        # Con sesión iniciada, los datos del centro del usuario; sin ella, los del .env.
-        'SITE_TAGLINE': center.name if center else getattr(settings, 'SITE_TAGLINE', ''),
         'APP_VERSION': VERSION,
         'APP_BUILD': getattr(settings, 'APP_BUILD', ''),
-        'SUPPORT_EMAIL': (center and center.support_email) or getattr(settings, 'SUPPORT_EMAIL', ''),
-        'SITE_ADDRESS': center.address if center else getattr(settings, 'SITE_ADDRESS', ''),
         'SITE_PROVIDER': getattr(settings, 'SITE_PROVIDER', ''),
-        'SITE_PROVIDER_URL': getattr(settings, 'SITE_PROVIDER_URL', ''),
+        'SITE_PRODUCT_URL': settings.SITE_PRODUCT_URL,
     }

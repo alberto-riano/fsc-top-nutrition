@@ -1,9 +1,10 @@
 """
 URL configuration para TraCoach.
 """
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView
 from centers.views import center_logo
 from .health import healthz
 
@@ -20,9 +21,8 @@ urlpatterns = [
     path('metricas/', include('metrics.urls')),
     path('planes/', include('plans.urls')),
 
-    # Páginas legales (públicas)
-    path('legal/privacidad/', TemplateView.as_view(
-        template_name='legal/privacy.html', extra_context={'updated': 'noviembre de 2026'}), name='privacy'),
-    path('legal/terminos/', TemplateView.as_view(
-        template_name='legal/terms.html', extra_context={'updated': 'noviembre de 2026'}), name='terms'),
+    # Los textos legales están en la web de TraCoach, en una sola copia. La app y la
+    # ficha de la App Store enlazan aquí, así que estas direcciones se mantienen.
+    path('legal/privacidad/', RedirectView.as_view(url=f'{settings.SITE_PRODUCT_URL}/privacidad/'), name='privacy'),
+    path('legal/terminos/', RedirectView.as_view(url=f'{settings.SITE_PRODUCT_URL}/terminos/'), name='terms'),
 ]

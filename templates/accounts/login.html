@@ -35,9 +35,9 @@
 
         <p class="mt-6 text-center text-sm text-white/70">¿Problemas para entrar? Habla con tu entrenador.</p>
         <p class="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-white/60">
-            <a href="{% url 'privacy' %}" class="hover:text-white">Privacidad</a>
-            <a href="{% url 'terms' %}" class="hover:text-white">Términos</a>
-            <a href="{{ SITE_PROVIDER_URL }}" target="_blank" rel="noopener" class="hover:text-white">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
+            <a href="{% url 'privacy' %}" target="_blank" rel="noopener" class="hover:text-white">Privacidad</a>
+            <a href="{% url 'terms' %}" target="_blank" rel="noopener" class="hover:text-white">Términos</a>
+            <a href="{{ SITE_PRODUCT_URL }}/" target="_blank" rel="noopener" class="hover:text-white">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
         </p>
     </div>
 </div>
