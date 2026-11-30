@@ -38,7 +38,7 @@ def invite_message(user, invite_url):
     if settings.APP_DOWNLOAD_URL:
         steps.append(f'Descarga la app:\n{settings.APP_DOWNLOAD_URL}')
     steps.append(f'Activa tu cuenta y elige tu contraseña:\n{invite_url}')
-    steps.append(f'Entra en la app con tu usuario: {user.email}')
+    steps.append(f'Entra en la app con tu {"email" if user.has_email else "usuario"}: {user.email}')
     numbered = '\n\n'.join(f'{i}. {step}' for i, step in enumerate(steps, start=1))
     days = invite_expiry_days()
     return (
@@ -83,7 +83,7 @@ def build_invite(request, user):
 
 
 def suggest_username(base):
-    """`base` si está libre; si no, base2, base3…"""
+    """Solo para apps sin actualizar, que aún comprueban el usuario al escribirlo."""
     base = (base or '').strip().lower() or 'cliente'
     candidate, n = base, 1
     while User.objects.filter(email__iexact=candidate).exists():

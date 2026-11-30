@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
@@ -17,6 +18,17 @@ class EmailLoginTests(TestCase):
         User.objects.create_user(center=make_center(), username='u2', email='trainer@tracoach.com', password='secret123', role='admin')
         ok = self.client.login(username='TRAINER@tracoach.com', password='secret123')
         self.assertTrue(ok)
+
+    def test_the_internal_username_does_not_log_in(self):
+        User.objects.create_user(center=make_center(), username='admin', email='a@x.com', password='secret123', role='admin')
+        self.assertFalse(self.client.login(username='admin', password='secret123'))
+        resp = self.client.post(reverse('accounts:login'), {'username': 'A@x.com', 'password': 'secret123'})
+        self.assertRedirects(resp, reverse('dashboard:home'))
+
+    def test_password_reset_reaches_a_client(self):
+        User.objects.create_user(center=make_center(), username='c', email='c@x.com', password='secret123')
+        self.client.post(reverse('accounts:password_reset'), {'email': 'C@x.com'})
+        self.assertEqual(mail.outbox[0].to, ['c@x.com'])
 
     def test_role_helpers(self):
         trainer = User.objects.create_user(center=make_center(), username='t', email='t@t.com', password='x', role='admin')

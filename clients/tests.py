@@ -91,7 +91,7 @@ class ClientCreateTests(TestCase):
     def test_trainer_creates_client_with_password(self):
         self.client.force_login(trainer())
         resp = self.client.post(reverse('clients:create'), {
-            'first_name': 'Nuevo', 'last_name': 'Cliente', 'username': 'nuevo@demo.com',
+            'first_name': 'Nuevo', 'last_name': 'Cliente', 'email': 'nuevo@demo.com',
             'phone': '600000000', 'initial_password': 'segura1234',
             'profile_type': 'completo', 'start_date': '2026-01-01', 'active': 'on',
             'goal': '', 'internal_notes': '',
@@ -102,3 +102,23 @@ class ClientCreateTests(TestCase):
         self.assertTrue(u.is_active)
         self.assertTrue(u.check_password('segura1234'))
         self.assertEqual(u.client_profile.profile_type, 'completo')
+
+    def test_client_needs_a_real_email(self):
+        self.client.force_login(trainer())
+        data = {'first_name': 'Nuevo', 'email': 'nuevo', 'profile_type': 'completo', 'start_date': '2026-01-01'}
+        for email in ('nuevo', ''):
+            resp = self.client.post(reverse('clients:create'), {**data, 'email': email})
+            self.assertTrue(resp.context['form'].errors['email'])
+
+    def test_old_account_keeps_its_username_until_it_gets_an_email(self):
+        old = client_profile('luis')
+        self.client.force_login(trainer())
+        url = reverse('clients:edit', args=[old.pk])
+        self.assertContains(self.client.get(url), 'el usuario «luis»')
+        data = {'first_name': 'Luis', 'profile_type': 'completo', 'start_date': '2026-01-01', 'active': 'on'}
+        for email, expected in (('', 'luis'), ('Luis@Demo.com', 'luis@demo.com')):
+            self.assertEqual(self.client.post(url, {**data, 'email': email}).status_code, 302)
+            old.user.refresh_from_db()
+            self.assertEqual(old.user.email, expected)
+            self.assertTrue(self.client.login(username=expected, password='x'))
+            self.client.force_login(User.objects.get(email='t@demo.com'))

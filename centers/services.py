@@ -56,7 +56,7 @@ def trainer_invite(request, user):
     steps = [f'Activa tu cuenta y elige tu contraseña:\n{url}']
     if settings.APP_DOWNLOAD_URL:
         steps.append(f'Descarga la app:\n{settings.APP_DOWNLOAD_URL}')
-    steps.append(f'Entra con tu usuario: {user.email}')
+    steps.append(f'Entra con tu email: {user.email}')
     numbered = '\n\n'.join(f'{i}. {step}' for i, step in enumerate(steps, start=1))
     message = (
         f'¡Hola {user.first_name}! 👋 Ya puedes gestionar {user.center.name} con {settings.SITE_NAME}.\n\n'

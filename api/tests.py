@@ -188,41 +188,50 @@ class TrainerManagementTests(TestCase):
     # -- Altas ---------------------------------------------------------------
     def test_create_client_with_invitation(self):
         res = self.api.post('/api/v1/trainer/clients/', {
-            'first_name': 'Lucía', 'last_name': 'Pérez', 'username': 'Lucia.Perez', 'phone': '611 22 33 44',
+            'first_name': 'Lucía', 'last_name': 'Pérez', 'email': 'Lucia.Perez@Demo.com', 'phone': '611 22 33 44',
             'profile_type': 'completo', 'sex': 'mujer',
         }, format='json')
         self.assertEqual(res.status_code, 201, res.content)
         body = res.json()
-        self.assertEqual(body['username'], 'lucia.perez')
+        self.assertEqual(body['username'], 'lucia.perez@demo.com')
         self.assertTrue(body['access_pending'])
-        self.assertIn('lucia.perez', body['invite']['message'])
+        self.assertIn('tu email: lucia.perez@demo.com', body['invite']['message'])
         self.assertTrue(body['invite']['whatsapp_url'].startswith('https://wa.me/34611223344?text='))
-        user = User.objects.get(email='lucia.perez')
+        user = User.objects.get(email='lucia.perez@demo.com')
         self.assertFalse(user.is_active)
 
         # El enlace de invitación funciona y activa la cuenta.
         path = body['invite']['url'].split('testserver')[1]
         page = self.client.get(path)
-        self.assertContains(page, 'lucia.perez')
+        self.assertContains(page, 'lucia.perez@demo.com')
         self.client.post(path, {'new_password1': 'Entrena-2026!', 'new_password2': 'Entrena-2026!'})
         user.refresh_from_db()
         self.assertTrue(user.is_active)
 
     def test_create_client_with_password_has_no_invite(self):
         res = self.api.post('/api/v1/trainer/clients/', {
-            'first_name': 'Pablo', 'username': 'pablo', 'password': 'Entrena-2026!',
+            'first_name': 'Pablo', 'email': 'pablo@demo.com', 'password': 'Entrena-2026!',
         }, format='json')
         self.assertEqual(res.status_code, 201, res.content)
         self.assertIsNone(res.json()['invite'])
         self.assertFalse(res.json()['access_pending'])
 
     def test_create_client_validation(self):
-        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'X', 'username': 'C@demo.com'}, format='json')
-        self.assertIn('username', res.json())
-        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'Leo', 'username': 'leo',
+        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'X', 'email': 'C@demo.com'}, format='json')
+        self.assertIn('email', res.json())
+        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'X', 'email': 'luis'}, format='json')
+        self.assertIn('email', res.json())
+        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'Leo', 'email': 'leo@demo.com',
                                                          'profile_type': 'futbolista'}, format='json')
         self.assertIn('birth_date', res.json())
         self.assertIn('guardian_name', res.json())
+
+    def test_apps_not_yet_updated_send_the_email_as_username(self):
+        url = '/api/v1/trainer/clients/'
+        res = self.api.post(url, {'first_name': 'Eva', 'username': 'eva@demo.com'}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        res = self.api.post(url, {'first_name': 'Eva', 'username': 'eva'}, format='json')
+        self.assertIn('username', res.json())
 
     def test_username_check_suggests_next_free(self):
         res = self.api.get('/api/v1/trainer/usernames/check/', {'username': 'c@demo.com'}).json()

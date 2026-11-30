@@ -11,9 +11,12 @@ class User(AbstractUser):
     centro; únicamente un superusuario (la plataforma) puede no tener ninguno.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    # Email como identidad de login (único, obligatorio). El username se conserva
-    # (autogenerado en el alta) para no romper /admin ni createsuperuser.
+    # Se entra con el email: único en todo TraCoach, sea del centro que sea. Las
+    # cuentas antiguas guardan aquí un usuario («luis») y siguen entrando con él
+    # hasta que se les ponga su email. El username no se usa (va autogenerado).
     email = models.EmailField('Email', unique=True)
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username']
 
     ROLE_CHOICES = [
         ('admin', 'Entrenador'),
@@ -72,6 +75,11 @@ class User(AbstractUser):
     @property
     def is_client(self):
         return self.role == 'cliente' and not self.is_superuser
+
+    @property
+    def has_email(self):
+        """Falso en las cuentas antiguas, que entran con un usuario."""
+        return '@' in self.email
 
     @property
     def display_name(self):

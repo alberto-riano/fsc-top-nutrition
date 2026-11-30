@@ -1,7 +1,6 @@
 from datetime import date
 
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -382,14 +381,14 @@ class ClientListItemSerializer(serializers.ModelSerializer):
 
 class TrainerClientCreateSerializer(serializers.Serializer):
     """
-    Alta de cliente desde la app. Mismas reglas que la ficha web: el usuario es
+    Alta de cliente desde la app. Mismas reglas que la ficha web: el email es
     único (sin distinguir mayúsculas), la contraseña es opcional (sin ella se
     entra por invitación) y un futbolista necesita fecha de nacimiento y tutor.
     """
 
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
-    username = serializers.CharField(max_length=150, validators=[UnicodeUsernameValidator()])
+    email = serializers.EmailField(max_length=254)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     password = serializers.CharField(required=False, allow_blank=True, write_only=True, default='')
     profile_type = serializers.ChoiceField(ClientProfile.PROFILE_CHOICES, default=ClientProfile.PROFILE_COMPLETO)
@@ -406,10 +405,21 @@ class TrainerClientCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError('Indica el nombre.')
         return value
 
-    def validate_username(self, value):
+    def to_internal_value(self, data):
+        # Las apps sin actualizar lo mandan como `username`.
+        if 'email' not in data and 'username' in data:
+            data = {**data, 'email': data['username']}
+        try:
+            return super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            if 'username' in data and 'email' in exc.detail:
+                exc.detail['username'] = exc.detail['email']
+            raise
+
+    def validate_email(self, value):
         value = value.strip().lower()
         if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError('Ya hay una cuenta con este usuario.')
+            raise serializers.ValidationError('Ya hay una cuenta con este email.')
         return value
 
     def validate_password(self, value):
@@ -437,7 +447,7 @@ class TrainerClientCreateSerializer(serializers.Serializer):
     def create(self, validated_data):
         user = create_client_user(
             center=self.context['request'].user.center,
-            email=validated_data['username'],
+            email=validated_data['email'],
             first_name=validated_data['first_name'],
             last_name=validated_data['last_name'].strip(),
             phone=validated_data['phone'].strip(),

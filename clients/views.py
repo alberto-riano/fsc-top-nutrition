@@ -57,7 +57,7 @@ def client_create(request):
             with transaction.atomic():
                 user = create_client_user(
                     center=request.user.center,
-                    email=form.cleaned_data['username'],
+                    email=form.cleaned_data['email'],
                     first_name=form.cleaned_data['first_name'],
                     last_name=form.cleaned_data['last_name'],
                     phone=form.cleaned_data['phone'],
@@ -87,7 +87,7 @@ def client_edit(request, pk):
                 user = profile.user
                 user.first_name = form.cleaned_data['first_name']
                 user.last_name = form.cleaned_data['last_name']
-                user.email = form.cleaned_data['username']
+                user.email = form.cleaned_data['email']
                 user.phone = form.cleaned_data['phone']
                 new_password = form.cleaned_data.get('initial_password')
                 if new_password:

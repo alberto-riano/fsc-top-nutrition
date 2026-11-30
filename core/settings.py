@@ -81,7 +81,6 @@ AUTH_USER_MODEL = 'accounts.User'
 # Login por email (EmailBackend) con fallback a username para /admin y superadmin.
 AUTHENTICATION_BACKENDS = [
     'accounts.backends.EmailBackend',
-    'django.contrib.auth.backends.ModelBackend',
 ]
 
 MIDDLEWARE = [

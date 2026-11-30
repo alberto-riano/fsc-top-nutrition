@@ -7,8 +7,7 @@ class EmailBackend(ModelBackend):
     Autentica por email (case-insensitive) en vez de por username.
 
     Django llama a authenticate() pasando el valor del formulario en `username`;
-    aquí lo tratamos como email. Se mantiene ModelBackend en AUTHENTICATION_BACKENDS
-    como fallback para que el superadmin siga entrando a /admin/ por username.
+    aquí lo tratamos como email. Es la única forma de entrar, también en /admin/.
     """
 
     def authenticate(self, request, username=None, password=None, **kwargs):

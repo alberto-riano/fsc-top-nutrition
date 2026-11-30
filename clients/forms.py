@@ -1,7 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.validators import UnicodeUsernameValidator
 
 from .models import ClientProfile, PlayerQuestionnaire
 
@@ -24,9 +23,8 @@ class ClientForm(forms.ModelForm):
 
     first_name = forms.CharField(label='Nombre', max_length=150)
     last_name = forms.CharField(label='Apellidos', max_length=150, required=False)
-    username = forms.CharField(
-        label='Usuario (acceso)', max_length=150, validators=[UnicodeUsernameValidator()],
-        help_text='Para entrar en la web. Sin espacios (letras, números, @/./+/-/_).')
+    email = forms.EmailField(
+        label='Email', help_text='Con él entra en la web y en la app, y recupera su contraseña.')
     phone = forms.CharField(label='Teléfono', max_length=20, required=False)
     initial_password = forms.CharField(
         label='Contraseña inicial', required=False, widget=forms.PasswordInput,
@@ -56,7 +54,13 @@ class ClientForm(forms.ModelForm):
             u = self.instance.user
             self.fields['first_name'].initial = u.first_name
             self.fields['last_name'].initial = u.last_name
-            self.fields['username'].initial = u.email
+            if u.has_email:
+                self.fields['email'].initial = u.email
+            else:
+                # Cuenta antigua: sigue con su usuario hasta que se le ponga un email.
+                self.fields['email'].required = False
+                self.fields['email'].help_text = (
+                    f'Ahora entra con el usuario «{u.email}». Con su email podrá recuperar la contraseña.')
             self.fields['phone'].initial = u.phone
             # En edición no forzamos cambiar la contraseña.
             self.fields['initial_password'].label = 'Restablecer contraseña'
@@ -67,14 +71,16 @@ class ClientForm(forms.ModelForm):
                 css = field.widget.attrs.get('class', '')
                 field.widget.attrs['class'] = (css + ' ' + INPUT).strip()
 
-    def clean_username(self):
-        username = self.cleaned_data['username'].strip().lower()
-        qs = User.objects.filter(email__iexact=username)
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if not email:
+            return self.instance.user.email
+        qs = User.objects.filter(email__iexact=email)
         if getattr(self, '_editing', False):
             qs = qs.exclude(pk=self.instance.user_id)
         if qs.exists():
-            raise forms.ValidationError('Ya existe una cuenta con este usuario.')
-        return username
+            raise forms.ValidationError('Ya hay una cuenta con este email.')
+        return email
 
     def clean_initial_password(self):
         pwd = self.cleaned_data.get('initial_password', '')

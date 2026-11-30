@@ -189,15 +189,15 @@ class IsolationTests(CenterTestCase):
         self.assertEqual(api.post('/api/v1/trainer/products/', {
             'name': 'N', 'url': 'https://x.com', 'center': str(self.b.center.pk)}, format='json').status_code, 201)
         self.assertEqual(Product.objects.get(name='N').center, self.a.center)
-        res = api.post('/api/v1/trainer/clients/', {'first_name': 'Eva', 'username': 'eva'}, format='json')
+        res = api.post('/api/v1/trainer/clients/', {'first_name': 'Eva', 'email': 'eva@x.com'}, format='json')
         self.assertEqual(res.status_code, 201, res.content)
-        self.assertEqual(User.objects.get(email='eva').center, self.a.center)
+        self.assertEqual(User.objects.get(email='eva@x.com').center, self.a.center)
         self.assertIn('Centro a', res.json()['invite']['message'])
         self.client.force_login(self.b.trainer)
         self.client.post(reverse('clients:create'), {
-            'first_name': 'Leo', 'username': 'leo', 'profile_type': 'completo',
+            'first_name': 'Leo', 'email': 'leo@x.com', 'profile_type': 'completo',
             'start_date': '2026-01-01', 'active': 'on'})
-        self.assertEqual(User.objects.get(email='leo').center, self.b.center)
+        self.assertEqual(User.objects.get(email='leo@x.com').center, self.b.center)
 
     def test_last_trainer_is_per_center(self):
         self.assertFalse(self.a.api().get('/api/v1/me/delete/').json()['can_delete'])
