@@ -29,3 +29,27 @@ def as_list(hours):
     if not any(hours or []):
         return []
     return [{'day': day, 'range': value or 'Cerrado'} for day, value in zip(DAYS, hours, strict=True)]
+
+
+def _minutes(text):
+    h, m = text.split(':')
+    return int(h) * 60 + int(m)
+
+
+def status(hours, now):
+    """«Abierto · cierra a las 21:00» / «Cerrado · abre mañana a las 10:30»; None sin horario."""
+    if not any(hours or []):
+        return None
+    week = [[slot.split('–') for slot in day.split(', ')] if day else [] for day in hours]
+    today, minute = now.weekday(), now.hour * 60 + now.minute
+    for start, end in week[today]:
+        if _minutes(start) <= minute < _minutes(end):
+            return {'open': True, 'label': f'Abierto · cierra a las {end}'}
+    for start, _ in week[today]:
+        if _minutes(start) > minute:
+            return {'open': False, 'label': f'Cerrado · abre a las {start}'}
+    for offset in range(1, 8):
+        day = (today + offset) % 7
+        if week[day]:
+            when = 'mañana' if offset == 1 else f'el {DAYS[day].lower()}'
+            return {'open': False, 'label': f'Cerrado · abre {when} a las {week[day][0][0]}'}

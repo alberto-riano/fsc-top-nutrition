@@ -1,102 +1,130 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Inicio · {{ SITE_NAME }}{% endblock %}
-{% block page_title %}Hola, {{ client.user.first_name|default:"" }}{% endblock %}
+{% block page_title %}Hola{% if client.user.first_name %}, {{ client.user.first_name }}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-3xl mx-auto">
-
-    <!-- Bono activo -->
-    {% if active_bono %}
-    <div class="card p-6 flex items-center gap-6">
-        {% with pct=active_bono.progress_pct left=active_bono.sessions_left %}
-        <div class="relative h-24 w-24 flex-shrink-0">
-            <svg viewBox="0 0 36 36" class="h-24 w-24 -rotate-90">
-                <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#e5e7eb" stroke-width="3"></circle>
-                <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: rgb(var(--brand-500))" stroke-width="3"
-                        stroke-dasharray="{{ pct }} 100" stroke-linecap="round"></circle>
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span class="text-2xl font-extrabold text-gray-900">{{ left }}</span>
-                <span class="text-[10px] uppercase text-gray-500">libres</span>
+<div class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="space-y-5">
+        <section class="hero p-6 sm:p-7" aria-label="Tu bono">
+            {% if active_bono %}
+            <div class="flex items-center gap-5 sm:gap-7">
+                <div class="relative h-28 w-28 flex-shrink-0 sm:h-32 sm:w-32">
+                    <svg viewBox="0 0 36 36" class="h-full w-full -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.9155" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3.2"></circle>
+                        <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: {% if client.low_sessions_alert %}#fbbf24{% else %}rgb(var(--brand-300)){% endif %}" stroke-width="3.2" stroke-dasharray="{% widthratio active_bono.sessions_left active_bono.sessions_total 100 %} 100" stroke-linecap="round"></circle>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-3xl font-extrabold leading-none">{{ active_bono.sessions_left }}</span>
+                        <span class="mt-1 text-xs text-white/70">{% if active_bono.sessions_left == 1 %}sesión{% else %}sesiones{% endif %}</span>
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-bold uppercase tracking-wide text-brand-300">Tu bono</p>
+                    <p class="mt-1 text-xl font-extrabold sm:text-2xl">Te queda{{ active_bono.sessions_left|pluralize:"n" }} {{ active_bono.sessions_left }} sesi{{ active_bono.sessions_left|pluralize:"ón,ones" }}</p>
+                    <p class="mt-1 text-sm text-white/70">{{ active_bono.get_bono_type_display }} · {{ active_bono.sessions_used }} de {{ active_bono.sessions_total }} usadas</p>
+                    {% if active_bono.expiry_date %}<p class="mt-0.5 text-sm text-white/70">Caduca el {{ active_bono.expiry_date|date:"j \d\e F" }}</p>{% endif %}
+                    {% if client.queued_sessions %}<p class="mt-2 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-brand-300">+{{ client.queued_sessions }} en tu próximo bono</p>{% endif %}
+                </div>
             </div>
-        </div>
+            {% else %}
+            <div class="flex items-center gap-4">
+                <span class="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-white/10 text-brand-300">{% include "components/icon.html" with name="ticket" class="h-7 w-7" %}</span>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wide text-brand-300">Tu bono</p>
+                    <p class="mt-0.5 text-xl font-extrabold">Sin bono activo</p>
+                    <p class="text-sm text-white/70">Habla con tu centro para contratar uno.</p>
+                </div>
+            </div>
+            {% endif %}
+            {% if needs_renewal and CENTER.phone %}
+            <a href="tel:{{ CENTER.phone|cut:' ' }}" class="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-300 px-4 py-2.5 text-sm font-bold text-[#06121e] hover:opacity-90 sm:inline-flex">
+                {% include "components/icon.html" with name="phone" %}{% if active_bono %}Renovar mi bono{% else %}Contratar un bono{% endif %}<span class="hidden font-semibold sm:inline">· {{ CENTER.phone }}</span>
+            </a>
+            {% endif %}
+        </section>
+
+        <dl class="grid grid-cols-3 gap-3">
+            <div class="card p-4"><dt class="text-xs font-medium text-gray-500">Este mes</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ sessions_month }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{% if sessions_month == 1 %}sesión{% else %}sesiones{% endif %}</span></dd></div>
+            <div class="card p-4"><dt class="text-xs font-medium text-gray-500">En total</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ sessions_total }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{% if sessions_total == 1 %}sesión{% else %}sesiones{% endif %}</span></dd></div>
+            <div class="card p-4"><dt class="text-xs font-medium text-gray-500">Entrenando</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ tenure.value }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{{ tenure.unit }}</span></dd></div>
+        </dl>
+
+        {% if client.goal %}
+        <section class="card flex items-center gap-4 p-4">
+            <span class="icon-tile">{% include "components/icon.html" with name="flag" %}</span>
+            <div class="min-w-0"><h2 class="text-xs font-semibold text-gray-500">Tu objetivo</h2><p class="font-semibold text-gray-900">{{ client.goal }}</p></div>
+        </section>
+        {% endif %}
+
+        {% if client.shows_body_composition and latest_body %}
+        <section class="card p-5" data-chart-wrap>
+            <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 class="section-title">Tu peso</h2>
+                <p class="text-sm text-gray-500"><span class="font-bold text-gray-900">{{ latest_body.weight_kg }} kg</span>{% if body_chart.weight_trend %} · {% if body_chart.weight_trend.delta > 0 %}+{% endif %}{{ body_chart.weight_trend.delta }} kg desde el inicio{% endif %}</p>
+            </div>
+            <div class="relative h-56"><canvas id="chart-body" role="img" aria-label="Evolución de tu peso"></canvas></div>
+            <a href="{% url 'dashboard:my_progress' %}" class="mt-3 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">Ver todo mi progreso &rarr;</a>
+        </section>
+        {% endif %}
+
+        {% if sessions %}
+        {% include 'components/session_calendar.html' with calendar_id='cal-home' sessions_calendar=sessions_calendar %}
+        {% endif %}
+    </div>
+
+    <div class="space-y-5">
+        <nav class="card divide-y divide-gray-100" aria-label="Accesos">
+            {% if client.shows_metrics %}
+            <a href="{% url 'dashboard:my_progress' %}" class="flex items-center gap-3 p-4 hover:bg-gray-50"><span class="icon-tile">{% include "components/icon.html" with name="chart" %}</span><span class="flex-1 font-semibold text-gray-900">Mi progreso</span><span class="text-gray-400">{% include "components/icon.html" with name="chevron" %}</span></a>
+            {% endif %}
+            {% if client.shows_plans %}
+            <a href="{% url 'dashboard:my_plans' %}" class="flex items-center gap-3 p-4 hover:bg-gray-50"><span class="icon-tile">{% include "components/icon.html" with name="document" %}</span><span class="min-w-0 flex-1"><span class="block font-semibold text-gray-900">Mis planes</span>{% if active_routine %}<span class="block truncate text-sm text-gray-500">{{ active_routine.title }}</span>{% endif %}{% if active_nutrition %}<span class="block truncate text-sm text-gray-500">{{ active_nutrition.title }}</span>{% endif %}</span><span class="text-gray-400">{% include "components/icon.html" with name="chevron" %}</span></a>
+            {% endif %}
+            <a href="{% url 'dashboard:my_bonos' %}" class="flex items-center gap-3 p-4 hover:bg-gray-50"><span class="icon-tile">{% include "components/icon.html" with name="ticket" %}</span><span class="flex-1 font-semibold text-gray-900">Mis bonos</span><span class="text-gray-400">{% include "components/icon.html" with name="chevron" %}</span></a>
+        </nav>
+
+        <section class="card p-5">
+            <h2 class="section-title">Últimas sesiones</h2>
+            <ul class="mt-3 space-y-3">
+                {% for s in sessions %}
+                <li class="flex gap-3">
+                    <span class="flex h-11 w-11 flex-shrink-0 flex-col items-center justify-center rounded-xl bg-brand-50 leading-none text-brand-700"><span class="text-base font-extrabold">{{ s.date|date:"j" }}</span><span class="mt-0.5 text-[10px] font-semibold uppercase">{{ s.date|date:"M" }}</span></span>
+                    <span class="min-w-0"><span class="block text-sm font-semibold text-gray-900">{{ s.get_session_type_display }}</span><span class="block text-sm text-gray-500">{{ s.date|date:"l, H:i" }}{% if s.notes %} · {{ s.notes }}{% endif %}</span></span>
+                </li>
+                {% empty %}<li class="text-sm text-gray-500">Cuando entrenes con tu bono, tus sesiones aparecerán aquí.</li>{% endfor %}
+            </ul>
+        </section>
+
+        {% if CENTER %}
+        {% with status=CENTER.open_status %}
+        <section class="card p-5">
+            <div class="flex items-center gap-3">
+                {% if CENTER.logo %}<img src="{{ CENTER.logo_url }}" alt="" class="h-11 w-11 flex-shrink-0 rounded-xl border border-gray-200 bg-white object-contain">{% endif %}
+                <div class="min-w-0"><h2 class="truncate font-bold text-gray-900">{{ CENTER.name }}</h2>{% if CENTER.tagline %}<p class="truncate text-sm text-gray-500">{{ CENTER.tagline }}</p>{% endif %}</div>
+            </div>
+            {% if status %}<p class="mt-3 flex items-center gap-2 text-sm font-semibold {% if status.open %}text-green-700{% else %}text-gray-600{% endif %}">{% include "components/icon.html" with name="clock" %}{{ status.label }}</p>{% endif %}
+            <ul class="mt-2 space-y-2 text-sm">
+                {% if CENTER.phone %}<li><a href="tel:{{ CENTER.phone|cut:' ' }}" class="flex items-center gap-2 font-medium text-brand-600 hover:text-brand-700">{% include "components/icon.html" with name="phone" %}{{ CENTER.phone }}</a></li>{% endif %}
+                {% if CENTER.address %}<li>{% if CENTER.maps_url %}<a href="{{ CENTER.maps_url }}" target="_blank" rel="noopener" class="flex gap-2 font-medium text-brand-600 hover:text-brand-700">{% include "components/icon.html" with name="pin" class="h-5 w-5 flex-shrink-0" %}{{ CENTER.address }}</a>{% else %}<span class="flex gap-2">{% include "components/icon.html" with name="pin" class="h-5 w-5 flex-shrink-0" %}{{ CENTER.address }}</span>{% endif %}</li>{% endif %}
+                {% if CENTER.website %}<li><a href="{{ CENTER.website }}" target="_blank" rel="noopener" class="flex items-center gap-2 font-medium text-brand-600 hover:text-brand-700">{% include "components/icon.html" with name="globe" %}Visitar la web</a></li>{% endif %}
+            </ul>
+        </section>
         {% endwith %}
-        <div class="flex-1">
-            <p class="text-xs uppercase tracking-wide text-brand-600 font-semibold">Tu bono activo</p>
-            <p class="text-lg font-bold text-gray-900">{{ active_bono.get_bono_type_display }}</p>
-            <p class="text-sm text-gray-500 mt-0.5">{{ active_bono.sessions_used }} de {{ active_bono.sessions_total }} sesiones usadas</p>
-            {% if active_bono.expiry_date %}<p class="text-xs text-gray-500 mt-1">Caduca el {{ active_bono.expiry_date|date:"d/m/Y" }}</p>{% endif %}
-        </div>
-    </div>
-    {% else %}
-    <div class="card p-6 text-center">
-        <p class="text-gray-500">No tienes ningún bono activo ahora mismo.</p>
-        <p class="text-sm text-gray-500 mt-1">Habla con tu entrenador para renovarlo.</p>
-    </div>
-    {% endif %}
-
-    <!-- Accesos -->
-    <div class="grid grid-cols-2 {% if client.shows_plans %}sm:grid-cols-3{% endif %} gap-4">
-        {% if client.shows_metrics %}
-        <a href="{% url 'dashboard:my_progress' %}" class="card card-hover p-5 text-center">
-            <svg class="w-8 h-8 mx-auto text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 12l3-3 3 3 4-4"/></svg>
-            <p class="mt-2 text-sm font-semibold text-gray-900">Mi progreso</p>
-        </a>
-        {% endif %}
-        <a href="{% url 'dashboard:my_bonos' %}" class="card card-hover p-5 text-center">
-            <svg class="w-8 h-8 mx-auto text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4"/></svg>
-            <p class="mt-2 text-sm font-semibold text-gray-900">Mis bonos</p>
-        </a>
-        {% if client.shows_plans %}
-        <a href="{% url 'dashboard:my_plans' %}" class="card card-hover p-5 text-center">
-            <svg class="w-8 h-8 mx-auto text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <p class="mt-2 text-sm font-semibold text-gray-900">Mis planes</p>
-        </a>
         {% endif %}
     </div>
-
-    <!-- Últimas métricas -->
-    {% if client.shows_body_composition and latest_body %}
-    <div class="card p-5" data-chart-wrap>
-        <div class="flex items-center justify-between mb-3">
-            <h3 class="section-title">Tu evolución</h3>
-            <span class="text-sm text-gray-500">Último peso: <span class="text-gray-900 font-semibold">{{ latest_body.weight_kg }} kg</span></span>
-        </div>
-        <div class="relative h-56"><canvas id="chart-body"></canvas></div>
-    </div>
-    {% endif %}
-
-    <!-- Planes vigentes -->
-    {% if client.shows_plans %}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {% if active_routine %}
-        <a href="{% url 'dashboard:my_plans' %}" class="card card-hover p-5">
-            <span class="badge badge-green">Rutina</span>
-            <p class="mt-2 font-semibold text-gray-900">{{ active_routine.title }}</p>
-            <p class="text-xs text-gray-500">{{ active_routine.date|date:"d/m/Y" }}</p>
-        </a>
-        {% endif %}
-        {% if active_nutrition %}
-        <a href="{% url 'dashboard:my_plans' %}" class="card card-hover p-5">
-            <span class="badge" style="background:rgba(59,130,246,.12);color:#1d4ed8">Alimentación</span>
-            <p class="mt-2 font-semibold text-gray-900">{{ active_nutrition.title }}</p>
-            <p class="text-xs text-gray-500">{{ active_nutrition.date|date:"d/m/Y" }}</p>
-        </a>
-        {% endif %}
-    </div>
-    {% endif %}
 </div>
 
 {% if client.shows_body_composition %}{{ body_chart|json_script:"data-body" }}{% endif %}
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/tracoach-calendar.js' %}"></script>
 {% if client.shows_body_composition %}
 <script src="{% static 'js/tracoach-charts.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        if (window.TraCoachCharts) TraCoachCharts.renderBody('chart-body', 'data-body');
+        if (window.TraCoachCharts) TraCoachCharts.renderBody('chart-body', 'data-body', true);
     });
 </script>
 {% endif %}

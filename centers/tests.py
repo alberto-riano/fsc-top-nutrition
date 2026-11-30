@@ -6,7 +6,7 @@ URL, así que una vista nueva que se olvide de filtrar por centro la hace fallar
 """
 import json
 import tempfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import BytesIO, StringIO
 from unittest.mock import patch
 
@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import URLPattern, get_resolver, reverse
 from django.utils import timezone
 from PIL import Image
@@ -25,9 +25,10 @@ from clients.models import ClientProfile, PlayerQuestionnaire
 from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
-from plans.models import Plan, Product
+from plans.models import Plan, PlanProduct, Product
 from plans.services import PDF_MAX_AGE, pdf_url
 
+from .hours import status
 from .models import Center, first_center
 from .testing import make_center
 
@@ -125,7 +126,7 @@ class IsolationTests(CenterTestCase):
         self.client.force_login(self.a.trainer)
         for name, obj in (('clients:detail', self.a.profile), ('clients:edit', self.a.profile),
                           ('bonos:edit', self.a.bono), ('plans:edit', self.a.plan),
-                          ('plans:download', self.a.plan), ('accounts:avatar', self.a.client_user)):
+                          ('plans:download', self.a.plan), ('plans:product_edit', self.a.product), ('accounts:avatar', self.a.client_user)):
             self.assertEqual(self.client.get(reverse(name, args=[obj.pk])).status_code, 200, name)
         api = self.a.api()
         for path in ('', 'bonos/', 'metrics/body/', 'metrics/strength/', 'plans/'):
@@ -144,6 +145,28 @@ class IsolationTests(CenterTestCase):
         self.assertEqual([c['id'] for c in api.get('/api/v1/trainer/clients/').json()], [str(self.a.profile.pk)])
         self.assertEqual([p['id'] for p in api.get('/api/v1/trainer/products/?all=1').json()],
                          [str(self.a.product.pk)])
+
+        html = self.client.get(reverse('plans:products')).content.decode()
+        self.assertIn('Producto a', html)
+        self.assertNotIn('Producto b', html)
+
+    def test_product_catalog_on_the_web(self):
+        self.client.force_login(self.a.trainer)
+        self.client.post(reverse('plans:product_create'), {'name': 'Creatina', 'url': 'https://x.com'})
+        new = Product.objects.get(name='Creatina')
+        self.assertEqual(new.center, self.a.center)
+        res = self.client.post(reverse('plans:product_create'), {'name': 'X', 'url': 'javascript:alert(1)'})
+        self.assertIn('url', res.context['form'].errors)
+        # El que está en un plan se archiva y se puede recuperar; el otro se borra.
+        PlanProduct.objects.create(plan=self.a.plan, product=new)
+        for product in (new, self.a.product):
+            self.client.post(reverse('plans:product_remove', args=[product.pk]))
+        self.assertFalse(Product.objects.filter(pk=self.a.product.pk).exists())
+        self.assertFalse(Product.objects.get(pk=new.pk).active)
+        self.client.post(reverse('plans:product_restore', args=[new.pk]))
+        self.assertTrue(Product.objects.get(pk=new.pk).active)
+        self.client.force_login(self.a.client_user)
+        self.assertEqual(self.client.get(reverse('plans:products')).status_code, 403)
 
     def test_catalog_is_common_plus_own(self):
         data = self.a.api().get('/api/v1/trainer/catalog/').json()
@@ -414,3 +437,13 @@ class PanelTests(CenterTestCase):
             for tone in app.values():
                 self.assertGreaterEqual(contrast(tone['brand'], tone['onBrand']), 4.5, color)
                 self.assertGreaterEqual(contrast(tone['brand'], tone['brandSoft']), 4.5, color)
+
+
+class OpenStatusTests(SimpleTestCase):
+    def test_status(self):
+        hours = ['10:30–14:30, 17:00–21:00'] * 5 + ['', '']
+        for day, hour, expected in ((30, 11, 'Abierto · cierra a las 14:30'), (30, 15, 'Cerrado · abre a las 17:00'),
+                                    (30, 22, 'Cerrado · abre mañana a las 10:30'),
+                                    (28, 12, 'Cerrado · abre el lunes a las 10:30')):
+            self.assertEqual(status(hours, datetime(2026, 11, day, hour))['label'], expected)
+        self.assertIsNone(status([], datetime(2026, 11, 30)))

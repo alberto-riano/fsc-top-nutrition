@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from accounts.decorators import client_required
 from bonos.services import sessions_calendar_data
@@ -54,15 +55,39 @@ def _client_home(request):
         # Usuario sin perfil (p. ej. staff sin ficha): a su perfil de cuenta.
         return redirect('accounts:profile')
     profile = request.user.client_profile
+    sessions = sorted(
+        (s for b in profile.bonos.prefetch_related('sessions') for s in b.sessions.all()),
+        key=lambda s: s.date, reverse=True)
+    today = timezone.localdate()
+    active_bono = profile.active_bono
     context = {
         'client': profile,
-        'active_bono': profile.active_bono,
+        'active_bono': active_bono,
+        'needs_renewal': active_bono is None or profile.low_sessions_alert,
+        'sessions': sessions[:4],
+        'sessions_total': len(sessions),
+        'sessions_month': sum(
+            (d.year, d.month) == (today.year, today.month) for d in (timezone.localtime(s.date) for s in sessions)),
+        'sessions_calendar': sessions_calendar_data(sessions),
+        'tenure': _tenure(profile.start_date, today),
         'latest_body': profile.body_measurements.first(),
         'body_chart': charts.body_series(profile),
         'active_routine': profile.plans.filter(plan_type='rutina', archived=False).first(),
         'active_nutrition': profile.plans.filter(plan_type='alimentacion', archived=False).first(),
     }
     return render(request, 'dashboard/client_home.html', context)
+
+
+def _tenure(start, today):
+    """Cuánto lleva entrenando: «8 meses», «1,5 años»."""
+    months = (today.year - start.year) * 12 + today.month - start.month - (today.day < start.day)
+    if months < 1:
+        days = max(0, (today - start).days)
+        return {'value': str(days), 'unit': 'día' if days == 1 else 'días'}
+    if months < 12:
+        return {'value': str(months), 'unit': 'mes' if months == 1 else 'meses'}
+    years = f'{months / 12:.1f}'.removesuffix('.0').replace('.', ',')
+    return {'value': years, 'unit': 'año' if years == '1' else 'años'}
 
 
 @client_required

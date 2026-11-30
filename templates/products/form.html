@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Nuevo producto{% else %}Editar producto{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}{% if is_create %}Nuevo producto{% else %}Editar producto{% endif %}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl">
+    <form method="post" class="card space-y-4 p-6">
+        {% include 'components/form_fields.html' %}
+        {% csrf_token %}
+        <div class="flex justify-end gap-2 pt-2">
+            <a href="{% url 'plans:products' %}" class="btn-ghost">Cancelar</a>
+            <button type="submit" class="btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

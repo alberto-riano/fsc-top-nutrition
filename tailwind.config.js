@@ -5,7 +5,7 @@
  * Re-tematizar el producto para otro vertical es cambiar la paleta `brand`
  * y las superficies `surface`, y reconstruir el CSS.
  *
- * Marca TraCoach: verde vibrante sobre fondo casi negro.
+ * Marca TraCoach: el azul y el menta del icono.
  */
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -27,14 +27,14 @@ module.exports = {
         surface: {
           DEFAULT: '#ffffff',    // tarjetas
           secondary: '#f3f4f6',  // inputs, insets, hovers (gray-100)
-          tertiary: '#f4f6f5',   // fondo base de la app
+          tertiary: '#f2f5f8',   // fondo base de la app
           border: '#e5e7eb',     // borde/hairline (gray-200)
         },
-        // Superficies oscuras para la barra lateral (elemento "negro" de la marca).
+        // Superficies oscuras para la barra lateral (el azul del icono).
         sidebar: {
-          DEFAULT: '#0f1315',
-          hover: '#1a2024',
-          border: '#20272c',
+          DEFAULT: '#0a1a2a',
+          hover: '#15293f',
+          border: '#1b3249',
         },
       },
       fontFamily: {

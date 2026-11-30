@@ -16,6 +16,7 @@ from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
 from plans.models import Plan, Product
+from plans.services import remove_product
 
 from .permissions import ClientProfileMixin, IsTrainer, TrainerClientMixin
 from .serializers import (
@@ -369,12 +370,8 @@ class TrainerProductDetailView(generics.RetrieveUpdateDestroyAPIView):
         return Product.objects.for_user(self.request.user).annotate(plans_count=Count('plan_products'))
 
     def destroy(self, request, *args, **kwargs):
-        product = self.get_object()
-        if product.plan_products.exists():
-            product.active = False
-            product.save(update_fields=['active', 'updated_at'])
+        if remove_product(self.get_object()):
             return Response({'archived': True}, status=status.HTTP_200_OK)
-        product.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

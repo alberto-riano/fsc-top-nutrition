@@ -1,4 +1,5 @@
 {% extends "platform/base.html" %}
+{% load static %}
 {% block title %}Personalizar {{ center.name }}{% endblock %}
 {% block mobile_title %}Personalizar{% endblock %}
 {% block crumbs %}{% url 'platform:center' center.pk as href %}{% include "platform/_crumb.html" with label=center.name %}{% endblock %}
@@ -6,7 +7,7 @@
 {% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Cómo se ve {{ SITE_NAME }} para los clientes y entrenadores de este centro.</p>{% endblock %}
 {% block content %}
 {{ theme|json_script:"theme" }}
-<form method="post" enctype="multipart/form-data" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" x-data="customizer('{% url 'platform:theme' %}')" x-init="load()">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" x-data="customizer('{% url 'platform:theme' %}')" x-init="load()">{% csrf_token %}
     <div class="space-y-6">
         {% if form.errors %}<p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">No se ha guardado: revisa los campos marcados.</p>{% endif %}
 
@@ -79,33 +80,83 @@
     </div>
 
     <aside class="lg:sticky lg:top-8 lg:self-start" aria-label="Vista previa">
-        <p class="label">Así se verá la app</p>
-        <div class="overflow-hidden rounded-[2rem] border-[6px] border-gray-900 p-4 pb-6" style="background:#06121e; color:#f1f5f9">
+        <div class="mb-3 flex items-center justify-between gap-3">
+            <div class="inline-flex rounded-xl bg-gray-100 p-1 text-sm font-semibold" role="group" aria-label="Qué previsualizar">
+                <template x-for="[id, label] in [['app', 'Móvil'], ['login', 'Login'], ['web', 'Web']]" :key="id">
+                    <button type="button" @click="view = id" :aria-pressed="view === id" x-text="label" class="rounded-lg px-3 py-1.5" :class="view === id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'"></button>
+                </template>
+            </div>
+            <button type="button" x-show="view === 'app'" @click="scheme = scheme === 'dark' ? 'light' : 'dark'" class="btn-ghost !min-h-9 !px-2 !py-1 text-xs" x-text="scheme === 'dark' ? 'Ver claro' : 'Ver oscuro'"></button>
+        </div>
+
+        <div x-show="view === 'app'" class="overflow-hidden rounded-[2rem] border-[6px] border-gray-900 p-4" :style="`background:${ui.background};color:${ui.text}`">
             <div class="flex items-center gap-2.5">
                 <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl text-sm font-bold" :style="logo ? 'background:#fff' : `background:${c.brandSoft};color:${c.brand}`">
-                    <img x-show="logo" :src="logo" alt="" class="h-full w-full object-contain"><span x-show="!logo" x-text="(name || '?').slice(0, 1).toUpperCase()"></span>
+                    <img x-show="logo" :src="logo" alt="" class="h-full w-full object-contain"><span x-show="!logo" x-text="initial"></span>
                 </span>
-                <span class="min-w-0"><span class="block truncate text-sm font-bold" x-text="name"></span><span class="block truncate text-[11px]" style="color:#7f93a8" x-text="tagline"></span></span>
+                <span class="min-w-0"><span class="block truncate text-sm font-bold" x-text="name"></span><span class="block truncate text-[11px]" :style="`color:${ui.muted}`" x-text="tagline"></span></span>
             </div>
-            <div class="mt-4 rounded-2xl p-4" style="background:linear-gradient(160deg,#0b2338,#06121e);border:1px solid #1b3249">
-                <p class="text-[10px] font-bold uppercase tracking-wider" :style="`color:${c.brand}`">Bono individual</p>
-                <p class="mt-1 text-3xl font-extrabold">8 <span class="text-xs font-medium" style="color:#7f93a8">sesiones</span></p>
-                <div class="mt-3 h-1.5 rounded-full" style="background:rgba(255,255,255,.12)"><div class="h-full w-4/5 rounded-full" :style="`background:${c.brand}`"></div></div>
+            <p class="mt-4 text-xl font-extrabold">Hola, Ana</p>
+            <div class="mt-3 rounded-2xl p-4 text-white" style="background:linear-gradient(160deg,#0b2338,#06121e);border:1px solid #1b3249">
+                <p class="text-[10px] font-bold uppercase tracking-wider" :style="`color:${theme.dark.brand}`">Tu bono</p>
+                <p class="mt-1 text-3xl font-extrabold">8 <span class="text-xs font-medium" style="color:#b9c6d3">sesiones</span></p>
+                <div class="mt-3 h-1.5 rounded-full" style="background:rgba(255,255,255,.12)"><div class="h-full w-4/5 rounded-full" :style="`background:${theme.dark.brand}`"></div></div>
+                <div class="mt-4 rounded-xl py-2.5 text-center text-xs font-bold" :style="`background:${theme.dark.brand};color:${theme.dark.onBrand}`">Renovar mi bono</div>
             </div>
-            <div class="mt-3 flex items-center justify-between rounded-2xl p-3" style="background:#0d1e30;border:1px solid #1b3249">
+            <div class="mt-3 flex items-center justify-between rounded-2xl p-3" :style="`background:${ui.surface};border:1px solid ${ui.border}`">
                 <span class="text-xs font-semibold">Press banca</span><span class="rounded-full px-2 py-0.5 text-[11px] font-bold" :style="`background:${c.brandSoft};color:${c.brand}`">Récord</span>
             </div>
-            <div class="mt-4 rounded-xl py-3 text-center text-sm font-bold" :style="`background:${c.brand};color:${c.onBrand}`">Renovar mi bono</div>
+            <div class="mt-3 rounded-xl py-3 text-center text-sm font-bold" :style="`background:${c.brand};color:${c.onBrand}`">Guardar</div>
+            <div class="mt-4 flex justify-around border-t pt-3 text-[10px] font-semibold" :style="`border-color:${ui.border};color:${ui.muted}`"><span :style="`color:${c.brand}`">Inicio</span><span>Progreso</span><span>Planes</span><span>Perfil</span></div>
         </div>
+
+        <div x-show="view === 'login'" x-cloak class="flex min-h-[26rem] flex-col justify-center overflow-hidden rounded-[2rem] border-[6px] border-gray-900 p-5 text-center text-white" style="background:#06121e">
+            <span class="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl text-xl font-bold" :style="logo ? 'background:#fff' : `background:${theme.dark.brandSoft};color:${theme.dark.brand}`"><img x-show="logo" :src="logo" alt="" class="h-full w-full object-contain"><img x-show="!logo" src="{% static 'img/brand/icon-192.png' %}" alt="" class="h-full w-full object-cover"></span>
+            <p class="mt-3 truncate text-xl font-extrabold" x-text="name"></p>
+            <p class="text-xs" style="color:#b9c6d3">Tu entrenamiento, tu progreso, tu plan.</p>
+            <div class="mt-5 rounded-xl px-3 py-3 text-left text-xs" style="background:#15293f;color:#7f93a8">Email</div>
+            <div class="mt-2 rounded-xl px-3 py-3 text-left text-xs" style="background:#15293f;color:#7f93a8">Contraseña</div>
+            <div class="mt-3 rounded-xl py-3 text-sm font-bold" :style="`background:${theme.dark.brand};color:${theme.dark.onBrand}`">Entrar</div>
+            <p class="mt-5 text-[11px]" style="color:#7f93a8">TraCoach by <b>Trackaria</b></p>
+        </div>
+
+        <div x-show="view === 'web'" x-cloak class="overflow-hidden rounded-2xl border border-gray-300 bg-white shadow-sm">
+            <div class="flex gap-1 border-b border-gray-200 bg-gray-100 px-3 py-2"><i class="h-2 w-2 rounded-full bg-gray-300"></i><i class="h-2 w-2 rounded-full bg-gray-300"></i><i class="h-2 w-2 rounded-full bg-gray-300"></i></div>
+            <div class="flex min-h-[19rem]">
+                <div class="w-24 flex-shrink-0 bg-sidebar p-2 text-[9px] font-semibold text-gray-400">
+                    <div class="mb-3 flex items-center gap-1.5 text-white"><span class="h-5 w-5 flex-shrink-0 overflow-hidden rounded bg-white"><img :src="logo || '{% static 'img/brand/icon-192.png' %}'" alt="" class="h-full w-full object-contain"></span><span class="truncate" x-text="name"></span></div>
+                    <div class="rounded-md px-1.5 py-1" :style="`background:${w[500]}1a;color:${w[300]}`">Panel</div><div class="px-1.5 py-1">Clientes</div><div class="px-1.5 py-1">Productos</div>
+                </div>
+                <div class="min-w-0 flex-1 space-y-2 bg-surface-tertiary p-3">
+                    <div class="rounded-lg p-3 text-white" :style="`background:radial-gradient(90% 120% at 100% 0%, ${w[400]}52, transparent 70%),linear-gradient(135deg,#0b2338,#06121e)`"><p class="text-[8px] font-bold uppercase" :style="`color:${w[300]}`">Tu bono</p><p class="text-sm font-extrabold">Te quedan 8 sesiones</p></div>
+                    <div class="rounded-lg border border-gray-200 bg-white p-2"><p class="text-[9px] font-bold text-gray-900">Tu peso</p><svg viewBox="0 0 100 34" class="mt-1 w-full" aria-hidden="true"><path d="M2 8 L26 14 L50 12 L74 22 L98 26 L98 34 L2 34Z" :fill="w[600]" fill-opacity=".12"/><path d="M2 8 L26 14 L50 12 L74 22 L98 26" fill="none" :stroke="w[600]" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+                    <div class="flex items-center justify-between"><span class="rounded-full px-2 py-0.5 text-[9px] font-semibold" :style="`background:${w[100]};color:${w[700]}`">Vigente</span><span class="rounded-md px-2.5 py-1.5 text-[9px] font-bold text-white" :style="`background:${w[600]}`">Nuevo cliente</span></div>
+                </div>
+            </div>
+        </div>
+        <p class="mt-3 text-xs text-gray-500">Se actualiza al cambiar el logo, el nombre o el color. Nadie lo ve hasta que guardes.</p>
     </aside>
 </form>
 <script>
     function customizer(url) {
         const start = JSON.parse(document.getElementById('theme').textContent);
-        // Los de TraCoach (src/constants/theme.ts en la app).
-        const DEFAULT = { brand: '#5fdcae', onBrand: '#04241a', brandSoft: '#123a33' };
+        // Los de TraCoach: src/constants/theme.ts en la app y static/src/input.css en la web.
+        const DEFAULT = {
+            app: {
+                dark: { brand: '#5fdcae', onBrand: '#04241a', brandSoft: '#123a33' },
+                light: { brand: '#0b9a6b', onBrand: '#ffffff', brandSoft: '#ddf5ec' },
+            },
+            web: { 100: '#d7f5e9', 300: '#5fdcae', 400: '#2cc48f', 500: '#10a574', 600: '#0a7f59', 700: '#08674a' },
+        };
+        const UI = {
+            dark: { background: '#06121e', surface: '#0d1e30', border: '#1b3249', text: '#f1f5f9', muted: '#7f93a8' },
+            light: { background: '#f2f5f8', surface: '#ffffff', border: '#e2e8ee', text: '#0b1b2b', muted: '#6a7b8e' },
+        };
         return {
-            ...start, c: DEFAULT, removed: false,
+            ...start, theme: DEFAULT.app, w: DEFAULT.web, view: 'app', scheme: 'dark', removed: false,
+            get c() { return this.theme[this.scheme] },
+            get ui() { return UI[this.scheme] },
+            get initial() { return (this.name || '?').slice(0, 1).toUpperCase() },
             load() {
                 document.getElementById('id_name').addEventListener('input', (e) => { this.name = e.target.value });
                 document.getElementById('id_tagline').addEventListener('input', (e) => { this.tagline = e.target.value });
@@ -113,10 +164,13 @@
             },
             async setColor(color) {
                 this.color = color;
-                if (!color) { this.c = DEFAULT; return }
+                if (!color) { this.theme = DEFAULT.app; this.w = DEFAULT.web; return }
                 const response = await fetch(`${url}?color=${encodeURIComponent(color)}`);
                 // Si mientras tanto se eligió otro, esta respuesta ya no vale.
-                if (response.ok && this.color === color) this.c = (await response.json()).app.dark;
+                if (!response.ok || this.color !== color) return;
+                const tones = await response.json();
+                this.theme = tones.app;
+                this.w = tones.web;
             },
             pickLogo(event) {
                 const file = event.target.files[0];

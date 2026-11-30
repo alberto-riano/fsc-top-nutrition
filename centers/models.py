@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 from . import hours as opening
@@ -64,6 +65,10 @@ class Center(models.Model):
     @property
     def opening_hours(self):
         return opening.as_list(self.hours)
+
+    @property
+    def open_status(self):
+        return opening.status(self.hours, timezone.localtime())
 
 
 def first_center():

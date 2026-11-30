@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
@@ -8,9 +9,9 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import trainer_required
 from clients.models import ClientProfile
-from .forms import PlanForm
-from .models import Plan
-from .services import read_pdf_token
+from .forms import PlanForm, ProductForm
+from .models import Plan, Product
+from .services import read_pdf_token, remove_product
 
 
 def _detail(client_pk, tab='planes'):
@@ -98,3 +99,65 @@ def plan_file(request, token):
     en el navegador del móvil, donde no hay sesión iniciada.
     """
     return _pdf_response(get_object_or_404(Plan, pk=read_pdf_token(token)), as_attachment=False)
+
+
+# -- Productos que recomienda el centro -------------------------------------
+
+def _product(request, pk):
+    return get_object_or_404(Product.objects.for_user(request.user), pk=pk)
+
+
+@trainer_required
+def product_list(request):
+    q = (request.GET.get('q') or '').strip()
+    products = Product.objects.for_user(request.user).annotate(plans_count=Count('plan_products'))
+    if q:
+        products = products.filter(Q(name__icontains=q) | Q(brand__icontains=q) | Q(description__icontains=q))
+    return render(request, 'products/list.html', {
+        'q': q,
+        'products': [p for p in products if p.active],
+        'archived': [p for p in products if not p.active],
+    })
+
+
+@trainer_required
+def product_create(request):
+    form = ProductForm(request.POST or None, instance=Product(center=request.user.center))
+    if request.method == 'POST' and form.is_valid():
+        product = form.save()
+        messages.success(request, f'«{product.name}» añadido.')
+        return redirect('plans:products')
+    return render(request, 'products/form.html', {'form': form, 'is_create': True})
+
+
+@trainer_required
+def product_edit(request, pk):
+    product = _product(request, pk)
+    form = ProductForm(request.POST or None, instance=product)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Producto actualizado.')
+        return redirect('plans:products')
+    return render(request, 'products/form.html', {'form': form, 'product': product})
+
+
+@trainer_required
+@require_POST
+def product_remove(request, pk):
+    product = _product(request, pk)
+    name = product.name
+    if remove_product(product):
+        messages.success(request, f'«{name}» está en planes de clientes: se archiva y ellos lo siguen viendo.')
+    else:
+        messages.success(request, f'«{name}» eliminado.')
+    return redirect('plans:products')
+
+
+@trainer_required
+@require_POST
+def product_restore(request, pk):
+    product = _product(request, pk)
+    product.active = True
+    product.save(update_fields=['active', 'updated_at'])
+    messages.success(request, f'«{product.name}» vuelve al catálogo.')
+    return redirect('plans:products')

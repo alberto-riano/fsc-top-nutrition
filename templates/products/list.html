@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Productos · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}Productos{% endblock %}
+{% block header_actions %}
+<a href="{% url 'plans:product_create' %}" class="btn-primary">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    <span class="sr-only sm:not-sr-only">Nuevo producto</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-5">
+    <p class="text-sm text-gray-500">Los que recomiendas a tus clientes. Se añaden a sus planes de alimentación desde la app.</p>
+
+    {% if products or archived or q %}
+    <form method="get" class="flex gap-3">
+        <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o marca" aria-label="Buscar productos" class="input">
+        <button class="btn-secondary">Buscar</button>
+    </form>
+    {% endif %}
+
+    {% if products %}
+    <ul class="grid gap-4 sm:grid-cols-2">
+        {% for p in products %}
+        <li class="card flex flex-col p-5">
+            <div class="flex items-start gap-3">
+                <span class="icon-tile">{% include "components/icon.html" with name="bag" %}</span>
+                <div class="min-w-0 flex-1">
+                    <h2 class="font-bold text-gray-900">{{ p.name }}</h2>
+                    <p class="text-sm text-gray-500">{% if p.brand %}{{ p.brand }} · {% endif %}{% if p.plans_count %}en {{ p.plans_count }} plan{{ p.plans_count|pluralize:"es" }}{% else %}sin usar todavía{% endif %}</p>
+                </div>
+            </div>
+            {% if p.description %}<p class="mt-3 text-sm text-gray-600">{{ p.description }}</p>{% endif %}
+            <div class="mt-auto flex flex-wrap items-center gap-1 pt-3">
+                <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" class="btn-ghost">Ver enlace</a>
+                <a href="{% url 'plans:product_edit' p.pk %}" class="btn-ghost">Editar</a>
+                <form method="post" action="{% url 'plans:product_remove' p.pk %}" data-confirm="{% if p.plans_count %}«{{ p.name }}» está en {{ p.plans_count }} plan{{ p.plans_count|pluralize:'es' }}. Se archivará: esos clientes lo seguirán viendo.{% else %}¿Eliminar «{{ p.name }}»? No se puede deshacer.{% endif %}" data-confirm-label="{% if p.plans_count %}Archivar{% else %}Eliminar{% endif %}">{% csrf_token %}<button class="btn-ghost hover:!text-red-600">{% if p.plans_count %}Archivar{% else %}Eliminar{% endif %}</button></form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% elif q %}
+    <p class="card p-8 text-center text-gray-500">Ningún producto en el catálogo con «{{ q }}».</p>
+    {% else %}
+    <div class="card p-8 text-center">
+        <p class="font-semibold text-gray-900">Todavía no hay productos</p>
+        <p class="mt-1 text-sm text-gray-500">Guarda los que sueles recomendar, con su enlace de compra.</p>
+        <a href="{% url 'plans:product_create' %}" class="btn-primary mt-4">Añadir el primero</a>
+    </div>
+    {% endif %}
+
+    {% if archived %}
+    <section>
+        <h2 class="section-title mb-3">Archivados</h2>
+        <ul class="card divide-y divide-gray-100">
+            {% for p in archived %}
+            <li class="flex items-center justify-between gap-3 p-4">
+                <p class="min-w-0 truncate text-sm text-gray-600">{{ p.name }}{% if p.brand %} · {{ p.brand }}{% endif %}</p>
+                <form method="post" action="{% url 'plans:product_restore' p.pk %}">{% csrf_token %}<button class="btn-ghost">Recuperar</button></form>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

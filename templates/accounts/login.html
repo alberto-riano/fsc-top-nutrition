@@ -3,30 +3,28 @@
 {% block title %}Iniciar sesión · {{ SITE_NAME }}{% endblock %}
 
 {% block public_content %}
-<div class="flex min-h-screen flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-    <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <img src="{% static 'img/brand/icon-192.png' %}" alt="{{ SITE_NAME }}" class="mx-auto h-16 w-16 rounded-2xl shadow-glow">
-        <h1 class="mt-5 text-4xl font-extrabold text-gray-900">{{ SITE_NAME }}</h1>
-    </div>
+<div class="hero !rounded-none flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6">
+    <div class="mx-auto w-full max-w-md">
+        <div class="text-center">
+            <img src="{% static 'img/brand/icon-192.png' %}" alt="" class="mx-auto h-20 w-20 rounded-[1.4rem] ring-1 ring-white/10">
+            <h1 class="mt-4 text-4xl font-extrabold text-white">{{ SITE_NAME }}</h1>
+            <p class="mt-1.5 text-sm text-white/70">Tu entrenamiento, tu progreso, tu plan.</p>
+        </div>
 
-    <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-md">
-        <div class="card p-6 sm:p-8">
+        <div class="mt-8 rounded-3xl bg-white p-6 shadow-xl sm:p-8">
             {% if form.errors %}
-            <div class="rounded-xl bg-red-500/10 border border-red-500/30 p-4 mb-6">
-                <p class="text-sm text-red-700">Email o contraseña incorrectos.</p>
-            </div>
+            <p role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">Email o contraseña incorrectos.</p>
             {% endif %}
-
             <form class="space-y-5" method="post">
                 <div>
                     <label for="username" class="label">Email</label>
                     <input id="username" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required
-                           class="input" placeholder="tu@email.com">
+                           value="{{ form.username.value|default_if_none:'' }}" class="input" placeholder="tu@email.com">
                 </div>
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
+                    <div class="mb-1.5 flex items-center justify-between">
                         <label for="password" class="label mb-0">Contraseña</label>
-                        <a href="{% url 'accounts:password_reset' %}" class="text-sm font-medium text-brand-600 hover:text-brand-600">¿Olvidaste tu contraseña?</a>
+                        <a href="{% url 'accounts:password_reset' %}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">¿La has olvidado?</a>
                     </div>
                     <input id="password" name="password" type="password" autocomplete="current-password" required class="input">
                 </div>
@@ -34,15 +32,12 @@
                 {% csrf_token %}
             </form>
         </div>
-        <p class="mt-8 text-center text-xs text-gray-500">
-            ¿Problemas para entrar? Habla con tu entrenador.
-        </p>
-        <p class="mt-6 flex items-center justify-center gap-3 text-xs text-gray-400">
-            <a href="{% url 'privacy' %}" class="hover:text-gray-700 transition-colors">Privacidad</a>
-            <span>·</span>
-            <a href="{% url 'terms' %}" class="hover:text-gray-700 transition-colors">Términos</a>
-            <span>·</span>
-            <a href="{{ SITE_PROVIDER_URL }}" target="_blank" rel="noopener" class="hover:text-gray-700 transition-colors">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
+
+        <p class="mt-6 text-center text-sm text-white/70">¿Problemas para entrar? Habla con tu entrenador.</p>
+        <p class="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-white/60">
+            <a href="{% url 'privacy' %}" class="hover:text-white">Privacidad</a>
+            <a href="{% url 'terms' %}" class="hover:text-white">Términos</a>
+            <a href="{{ SITE_PROVIDER_URL }}" target="_blank" rel="noopener" class="hover:text-white">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></a>
         </p>
     </div>
 </div>

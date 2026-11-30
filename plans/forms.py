@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Plan
+from .models import Plan, Product
 
 INPUT = (
     'block w-full rounded-xl border-gray-300 bg-white px-3 py-2.5 '
@@ -37,3 +37,16 @@ class PlanForm(forms.ModelForm):
         if not cleaned.get('content') and not cleaned.get('pdf'):
             raise forms.ValidationError('Añade contenido de texto o un PDF (al menos uno).')
         return cleaned
+
+
+class ProductForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = ['name', 'brand', 'url', 'description']
+        labels = {'url': 'Enlace de compra'}
+        widgets = {'url': forms.URLInput(attrs={'placeholder': 'https://'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'input'

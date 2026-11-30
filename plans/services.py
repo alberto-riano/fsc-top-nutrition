@@ -1,4 +1,4 @@
-"""Enlaces firmados a los PDFs de los planes."""
+"""Enlaces firmados a los PDFs de los planes y baja de productos."""
 from django.core import signing
 from django.urls import reverse
 
@@ -20,3 +20,16 @@ def read_pdf_token(token):
         return signing.loads(token, salt=PDF_SALT, max_age=PDF_MAX_AGE)
     except signing.BadSignature:
         return None
+
+
+def remove_product(product):
+    """
+    Lo borra, salvo que esté en algún plan: entonces se archiva, para que los
+    clientes que lo tienen lo sigan viendo. Devuelve si lo ha archivado.
+    """
+    if product.plan_products.exists():
+        product.active = False
+        product.save(update_fields=['active', 'updated_at'])
+        return True
+    product.delete()
+    return False
