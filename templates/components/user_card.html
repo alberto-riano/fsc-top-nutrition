@@ -7,8 +7,8 @@
         {% if user.avatar %}
         <img src="{% url 'accounts:avatar' user.pk %}" alt="" class="w-9 h-9 rounded-full object-cover">
         {% else %}
-        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
-            <span class="text-sm font-bold text-black">{{ user.first_name|slice:":1"|upper|default:user.email|slice:":1"|upper }}</span>
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-brand-600 to-brand-800 flex items-center justify-center">
+            <span class="text-sm font-bold text-white">{{ user.first_name|slice:":1"|upper|default:user.email|slice:":1"|upper }}</span>
         </div>
         {% endif %}
         <div class="flex-1 min-w-0">

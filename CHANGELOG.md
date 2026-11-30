@@ -9,8 +9,13 @@ Todas las novedades relevantes de TraCoach (FSC Top Nutrition). Sigue
 - **Centros** (`centers`): cada usuario pertenece a un centro y solo ve a sus
   clientes, productos, ejercicios y tests propios. Lo que ya existía pasa al
   primer centro. `/admin/` es solo para la plataforma (superusuario).
+- **Panel de la plataforma** (`/plataforma/`): con el mismo login, una cuenta de
+  administración sin centro ve todos los centros, los crea, invita a sus
+  entrenadores y los personaliza (logo, color, contacto y horario).
+- La web se pinta con el logo y el color del centro, y la API se los da a la app.
 
 ### Seguridad
+- `/admin/` y el panel son solo para cuentas de administración sin centro.
 - Los PDFs y las fotos dejan de ser públicos: pasan por vistas con permisos, y la
   app recibe enlaces firmados que caducan a las 12 h.
 

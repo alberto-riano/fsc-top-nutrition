@@ -1,0 +1,3 @@
+{% load static %}{% comment %}La marca de la barra lateral: la del centro o, sin centro, la de TraCoach.{% endcomment %}
+<img src="{% if CENTER.logo %}{{ CENTER.logo_url }}{% else %}{% static 'img/brand/icon-192.png' %}{% endif %}" alt="" class="h-9 w-9 flex-shrink-0 rounded-lg bg-white object-contain">
+<span class="truncate {% if CENTER %}text-base{% else %}text-lg{% endif %} font-extrabold text-white">{{ CENTER.name|default:SITE_NAME }}</span>

@@ -17,8 +17,8 @@
         {% if client.user.avatar %}
         <img src="{% url 'accounts:avatar' client.user.pk %}" class="h-16 w-16 rounded-2xl object-cover" alt="">
         {% else %}
-        <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
-            <span class="text-xl font-extrabold text-black">{{ client.initials }}</span>
+        <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 flex items-center justify-center">
+            <span class="text-xl font-extrabold text-white">{{ client.initials }}</span>
         </div>
         {% endif %}
         <div class="flex-1 min-w-0">

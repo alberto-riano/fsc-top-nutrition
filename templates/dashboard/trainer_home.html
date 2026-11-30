@@ -73,7 +73,7 @@
             <a href="{% url 'clients:detail' c.pk %}" class="card card-hover p-4">
                 <div class="flex items-center gap-3">
                     {% if c.user.avatar %}<img src="{% url 'accounts:avatar' c.user.pk %}" class="h-10 w-10 rounded-full object-cover" alt="">
-                    {% else %}<div class="h-10 w-10 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center"><span class="text-xs font-bold text-black">{{ c.initials }}</span></div>{% endif %}
+                    {% else %}<div class="h-10 w-10 rounded-full bg-gradient-to-br from-brand-600 to-brand-800 flex items-center justify-center"><span class="text-xs font-bold text-white">{{ c.initials }}</span></div>{% endif %}
                     <div class="min-w-0">
                         <p class="text-sm font-semibold text-gray-900 truncate">{{ c.full_name }}</p>
                         <p class="text-xs text-gray-500">{{ c.sessions_left }} sesiones</p>

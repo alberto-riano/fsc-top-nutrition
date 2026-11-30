@@ -21,6 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    {% if CENTER.css_vars %}<style>:root { {% for name, value in CENTER.css_vars.items %}{{ name }}: {{ value }}; {% endfor %} }</style>{% endif %}
     {% block extra_css %}{% endblock %}
 </head>
 <body class="h-full font-sans antialiased text-gray-700">
@@ -32,9 +33,8 @@
             <div class="flex w-64 flex-col">
                 <div class="flex min-h-0 flex-1 flex-col bg-sidebar">
                     <div class="flex h-16 flex-shrink-0 items-center px-6 border-b border-sidebar-border">
-                        <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5">
-                            <img src="{% static 'img/brand/icon-192.png' %}" alt="{{ SITE_NAME }}" class="h-9 w-9 rounded-lg">
-                            <span class="text-lg font-extrabold text-white">{{ SITE_NAME }}</span>
+                        <a href="{% url 'dashboard:home' %}" class="flex min-w-0 items-center gap-2.5">
+                            {% include 'components/brand.html' %}
                         </a>
                     </div>
                     <nav class="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
@@ -53,9 +53,8 @@
              x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full"
              class="fixed top-0 bottom-0 left-0 z-50 w-64 flex flex-col bg-sidebar shadow-xl lg:hidden" x-cloak>
             <div class="flex h-16 flex-shrink-0 items-center justify-between px-6 border-b border-sidebar-border">
-                <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5" @click="sidebarOpen = false">
-                    <img src="{% static 'img/brand/icon-192.png' %}" alt="{{ SITE_NAME }}" class="h-9 w-9 rounded-lg">
-                    <span class="text-lg font-extrabold text-white">{{ SITE_NAME }}</span>
+                <a href="{% url 'dashboard:home' %}" class="flex min-w-0 items-center gap-2.5" @click="sidebarOpen = false">
+                    {% include 'components/brand.html' %}
                 </a>
                 <button @click="sidebarOpen = false" class="p-1.5 rounded-lg text-gray-400 hover:bg-white/10">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>

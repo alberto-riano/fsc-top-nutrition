@@ -16,19 +16,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Verde de marca (escala green de Tailwind, acento ~#22c55e).
-        brand: {
-          50: '#f0fdf4',
-          100: '#dcfce7',
-          200: '#bbf7d0',
-          300: '#86efac',
-          400: '#4ade80',
-          500: '#22c55e',
-          600: '#16a34a',
-          700: '#15803d',
-          800: '#166534',
-          900: '#14532d',
-        },
+        // La marca son variables CSS: las de TraCoach están en static/src/input.css y
+        // cada centro puede poner las suyas (Center.css_vars, en templates/base.html).
+        brand: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
+            .map((tone) => [tone, `rgb(var(--brand-${tone}) / <alpha-value>)`]),
+        ),
         // Tema claro: fondo blanco/gris muy claro con tarjetas blancas.
         // base = fondo de app, DEFAULT = tarjetas, secondary = insets/inputs.
         surface: {
@@ -50,7 +43,7 @@ module.exports = {
       boxShadow: {
         soft: '0 2px 8px -2px rgba(0, 0, 0, 0.4), 0 4px 16px -4px rgba(0, 0, 0, 0.4)',
         card: '0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.4)',
-        glow: '0 0 24px -6px rgba(34, 197, 94, 0.35)',
+        glow: '0 0 24px -6px rgb(var(--brand-500) / 0.35)',
       },
     },
   },

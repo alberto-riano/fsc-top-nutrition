@@ -4,11 +4,14 @@ URL configuration para TraCoach.
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import TemplateView
+from centers.views import center_logo
 from .health import healthz
 
 urlpatterns = [
     path('healthz/', healthz, name='healthz'),
     path('admin/', admin.site.urls),
+    path('plataforma/', include('centers.urls')),
+    path('centro/<slug:slug>/logo/', center_logo, name='center_logo'),
     path('api/v1/', include('api.urls')),
     path('', include('dashboard.urls')),
     path('accounts/', include('accounts.urls')),

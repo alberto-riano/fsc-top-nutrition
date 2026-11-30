@@ -20,9 +20,21 @@ from plans.services import pdf_url
 
 
 class CenterSerializer(serializers.ModelSerializer):
+    """La marca y la ficha del centro, con las que la app se personaliza."""
+
+    logo_url = serializers.SerializerMethodField()
+    hours = serializers.ReadOnlyField(source='opening_hours')
+    theme = serializers.ReadOnlyField(source='app_theme')
+    rating = serializers.FloatField(read_only=True)
+
     class Meta:
         model = Center
-        fields = ('id', 'name', 'slug', 'address', 'support_email')
+        fields = ('id', 'name', 'slug', 'tagline', 'logo_url', 'theme', 'phone', 'website', 'maps_url',
+                  'address', 'support_email', 'rating', 'hours')
+
+    def get_logo_url(self, obj):
+        request = self.context.get('request')
+        return request.build_absolute_uri(obj.logo_url) if obj.logo_url and request else obj.logo_url or None
 
 
 class UserSerializer(serializers.ModelSerializer):

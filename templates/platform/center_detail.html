@@ -1,0 +1,59 @@
+{% extends "platform/base.html" %}
+{% block title %}{{ center.name }}{% endblock %}
+{% block mobile_title %}{{ center.name }}{% endblock %}
+{% block crumbs %}{% url 'platform:centers' as href %}{% include "platform/_crumb.html" with label="Centros" %}{% endblock %}
+{% block page_title %}<span class="flex items-center gap-3">{% include "platform/_mark.html" with size="h-11 w-11" %}<span class="min-w-0 truncate">{{ center.name }}</span></span>{% endblock %}
+{% block page_actions %}<a href="{% url 'platform:customize' center.pk %}" class="btn-primary">Personalizar</a>{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <section class="card p-5 sm:p-6 lg:col-span-2 lg:self-start">
+        <div class="mb-3 flex items-center justify-between gap-3">
+            <h2 class="section-title">Equipo</h2>
+            <a href="{% url 'platform:trainer_create' center.pk %}" class="btn-secondary">Añadir entrenador</a>
+        </div>
+        <ul class="divide-y divide-gray-100">
+            {% for trainer in trainers %}
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                <span class="w-full min-w-0 sm:w-auto sm:flex-1">
+                    <span class="block truncate text-sm font-semibold text-gray-900">{{ trainer.display_name }}</span>
+                    <span class="block truncate text-xs text-gray-500">{{ trainer.email }}{% if trainer.last_login %} · entró el {{ trainer.last_login|date:"j M Y" }}{% endif %}</span>
+                </span>
+                {% if not trainer.is_active %}<span class="badge badge-amber">Sin acceso</span>{% endif %}
+                {% if trainer.role == 'admin' %}
+                <a href="{% url 'platform:trainer_invite' trainer.pk %}" class="btn-ghost -ml-3 sm:ml-0">{% if trainer.is_active %}Nueva contraseña{% else %}Invitar{% endif %}</a>
+                {% if trainer.is_active %}
+                <form method="post" action="{% url 'platform:trainer_revoke' trainer.pk %}" x-data="{ sure: false }" @submit="if (!sure) { $event.preventDefault(); sure = true; setTimeout(() => sure = false, 4000) }">{% csrf_token %}
+                    <button class="btn-ghost" :class="sure && '!text-red-600'" x-text="sure ? '¿Seguro? Quitar' : 'Quitar acceso'">Quitar acceso</button>
+                </form>
+                {% endif %}{% endif %}
+            </li>
+            {% empty %}<li class="py-6 text-sm text-gray-500">Nadie puede gestionar este centro todavía.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <div class="space-y-6">
+        <section class="card p-5 sm:p-6">
+            <h2 class="section-title mb-3">Uso</h2>
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Clientes activos</dt><dd class="font-semibold text-gray-900">{{ active_clients }} de {{ total_clients }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Sesiones en 30 días</dt><dd class="font-semibold text-gray-900">{{ recent_sessions }}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Última sesión</dt><dd class="font-semibold text-gray-900">{% if last_session %}{{ last_session|date:"j M Y" }}{% else %}Ninguna{% endif %}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-gray-500">Alta</dt><dd class="font-semibold text-gray-900">{{ center.created_at|date:"j M Y" }}</dd></div>
+            </dl>
+        </section>
+        <section class="card p-5 sm:p-6">
+            <h2 class="section-title">Personalización</h2>
+            <p class="mt-1 text-sm text-gray-500">{% if pending %}Falta{{ pending|pluralize:",n" }} {{ pending }} cosa{{ pending|pluralize }}.{% else %}Completa.{% endif %}</p>
+            <ul class="mt-3 space-y-1.5 text-sm">
+                {% for label, done in checklist %}
+                <li class="flex items-center gap-2 {% if done %}text-gray-700{% else %}text-gray-400{% endif %}">
+                    <svg class="h-4 w-4 {% if done %}text-brand-600{% endif %}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">{% if done %}<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>{% else %}<circle cx="12" cy="12" r="7"/>{% endif %}</svg>
+                    {{ label }}{% if not done %}<span class="sr-only"> (falta)</span>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+</div>
+{% endblock %}

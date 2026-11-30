@@ -13,6 +13,7 @@ def branding(request):
     user = getattr(request, 'user', None)
     center = user.center if user is not None and user.is_authenticated else None
     return {
+        'CENTER': center,
         'SITE_NAME': getattr(settings, 'SITE_NAME', 'TraCoach'),
         # Con sesión iniciada, los datos del centro del usuario; sin ella, los del .env.
         'SITE_TAGLINE': center.name if center else getattr(settings, 'SITE_TAGLINE', ''),

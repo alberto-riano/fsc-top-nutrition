@@ -54,8 +54,8 @@
             {% if c.user.avatar %}
             <img src="{% url 'accounts:avatar' c.user.pk %}" alt="" class="h-12 w-12 rounded-full object-cover flex-shrink-0">
             {% else %}
-            <div class="h-12 w-12 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center flex-shrink-0">
-                <span class="text-sm font-bold text-black">{{ c.initials }}</span>
+            <div class="h-12 w-12 rounded-full bg-gradient-to-br from-brand-600 to-brand-800 flex items-center justify-center flex-shrink-0">
+                <span class="text-sm font-bold text-white">{{ c.initials }}</span>
             </div>
             {% endif %}
             <div class="flex-1 min-w-0">

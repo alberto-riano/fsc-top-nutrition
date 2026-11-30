@@ -6,9 +6,9 @@ from .models import Center
 def only_platform(request):
     """
     /admin/ muestra los datos de todos los centros, así que es solo para quien
-    lleva la plataforma: un `is_staff` de un centro no entra.
+    lleva la plataforma: ni un `is_staff` ni un superusuario de un centro entran.
     """
-    return request.user.is_active and request.user.is_staff and request.user.is_superuser
+    return request.user.is_authenticated and request.user.is_active and request.user.is_staff and request.user.is_platform
 
 
 admin.site.has_permission = only_platform

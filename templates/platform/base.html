@@ -1,0 +1,74 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>{% block title %}Plataforma{% endblock %} · {{ SITE_NAME }}</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/brand/icon-192.png' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script defer src="{% static 'js/alpine.min.js' %}"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="h-full bg-gray-50 font-sans text-gray-700 antialiased" style="background-image:none">
+<div class="flex h-screen overflow-hidden" x-data="{ menu: false }" @keydown.escape.window="menu = false">
+    <div x-show="menu" x-cloak class="fixed inset-0 z-40 bg-gray-900/40 lg:hidden" @click="menu = false" x-transition.opacity></div>
+
+    <aside class="fixed inset-y-0 left-0 z-50 w-64 transform border-r border-gray-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
+           :class="menu ? 'translate-x-0' : '-translate-x-full'">
+        <div class="flex h-full flex-col">
+            <a href="{% url 'platform:centers' %}" class="flex h-16 flex-shrink-0 items-center gap-2.5 border-b border-gray-100 px-5">
+                <img src="{% static 'img/brand/icon-192.png' %}" alt="" class="h-8 w-8 rounded-lg">
+                <span class="text-lg font-bold text-gray-900">{{ SITE_NAME }}</span>
+                <span class="rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-500">Plataforma</span>
+            </a>
+            <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Secciones">
+                <a href="{% url 'platform:centers' %}" {% if nav == 'centers' %}aria-current="page"{% endif %}
+                   class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if nav == 'centers' %}bg-brand-50 font-semibold text-brand-700{% else %}font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900{% endif %}">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 21V6a2 2 0 012-2h8a2 2 0 012 2v15M16 10h2a2 2 0 012 2v9M2 21h20M8 8h4M8 12h4M8 16h4"/></svg>
+                    Centros
+                </a>
+            </nav>
+            <div class="border-t border-gray-100 p-3">
+                <a href="{% url 'accounts:password_change' %}" class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900">Cambiar contraseña</a>
+                {% if user.is_staff %}<a href="{% url 'admin:index' %}" class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900">Admin avanzado</a>{% endif %}
+                <div class="mt-1 flex items-center gap-2 rounded-lg px-3 py-2">
+                    <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold uppercase text-brand-700">{{ user.email|slice:":1" }}</span>
+                    <span class="min-w-0 flex-1 truncate text-xs font-medium text-gray-700">{{ user.email }}</span>
+                    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+                        <button type="submit" class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Cerrar sesión" title="Cerrar sesión">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <div class="sticky top-0 z-30 flex h-14 flex-shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-3 lg:hidden">
+            <button type="button" @click="menu = true" class="btn-ghost !px-2" aria-label="Abrir el menú">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <span class="truncate text-sm font-semibold text-gray-900">{% block mobile_title %}Plataforma{% endblock %}</span>
+        </div>
+        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+            <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div class="min-w-0">
+                    {% block crumbs %}{% endblock %}
+                    <h1 class="text-2xl font-extrabold tracking-tight text-gray-900">{% block page_title %}{% endblock %}</h1>
+                    {% block page_subtitle %}{% endblock %}
+                </div>
+                <div class="flex flex-wrap items-center gap-2">{% block page_actions %}{% endblock %}</div>
+            </div>
+            {% for message in messages %}
+            <div class="mb-4 rounded-xl border px-4 py-3 text-sm font-medium {% if message.tags == 'error' %}border-red-200 bg-red-50 text-red-700{% else %}border-brand-200 bg-brand-50 text-brand-800{% endif %}">{{ message }}</div>
+            {% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+</body>
+</html>

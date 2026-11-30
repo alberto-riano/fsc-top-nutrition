@@ -61,8 +61,13 @@ class User(AbstractUser):
 
     @property
     def is_trainer(self):
-        """Entrenador de su centro. Un superusuario sin centro solo usa /admin/."""
+        """Entrenador de su centro. La plataforma (sin centro) no es entrenador."""
         return self.center_id is not None and (self.role == 'admin' or self.is_superuser)
+
+    @property
+    def is_platform(self):
+        """Quien lleva TraCoach: gestiona los centros y no es de ninguno."""
+        return self.is_superuser and self.center_id is None
 
     @property
     def is_client(self):

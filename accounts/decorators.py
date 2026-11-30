@@ -1,5 +1,6 @@
 from functools import wraps
 
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 
 
@@ -13,6 +14,18 @@ def trainer_required(view_func):
         if user.is_trainer:
             return view_func(request, *args, **kwargs)
         raise PermissionDenied
+
+    return wrapped
+
+
+def platform_required(view_func):
+    """Solo la plataforma (Trackaria): ve y gestiona todos los centros."""
+    @login_required
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_platform:
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
 
     return wrapped
 

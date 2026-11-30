@@ -1,0 +1,11 @@
+{% extends "platform/base.html" %}
+{% block title %}Añadir entrenador{% endblock %}
+{% block mobile_title %}Añadir entrenador{% endblock %}
+{% block crumbs %}{% url 'platform:center' center.pk as href %}{% include "platform/_crumb.html" with label=center.name %}{% endblock %}
+{% block page_title %}Añadir entrenador{% endblock %}
+{% block content %}
+<form method="post" class="max-w-xl space-y-6">{% csrf_token %}
+    <section class="card p-5 sm:p-6">{% include "platform/_trainer_fields.html" %}</section>
+    <div class="flex justify-end gap-2"><a href="{% url 'platform:center' center.pk %}" class="btn-ghost">Cancelar</a><button class="btn-primary">Añadir entrenador</button></div>
+</form>
+{% endblock %}

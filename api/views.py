@@ -65,11 +65,16 @@ class LoginView(APIView):
                 {'detail': 'Credenciales inválidas.'},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+        if user.is_platform:
+            return Response(
+                {'detail': 'Esta cuenta es de administración: entra desde la web.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         refresh = RefreshToken.for_user(user)
         return Response({
             'access': str(refresh.access_token),
             'refresh': str(refresh),
-            'user': UserSerializer(user).data,
+            'user': UserSerializer(user, context={'request': request}).data,
         })
 
 

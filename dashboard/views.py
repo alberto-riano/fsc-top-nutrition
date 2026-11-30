@@ -10,11 +10,10 @@ from metrics import charts
 @login_required
 def home(request):
     """Reparte según el rol: panel del entrenador o panel del cliente."""
+    if request.user.is_platform:
+        return redirect('platform:centers')
     if request.user.is_trainer:
         return _trainer_home(request)
-    if request.user.is_superuser and request.user.center_id is None:
-        # La plataforma no es de ningún centro: gestiona desde /admin/.
-        return redirect('admin:index')
     return _client_home(request)
 
 

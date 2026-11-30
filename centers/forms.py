@@ -1,0 +1,106 @@
+from io import BytesIO
+
+from django import forms
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from PIL import Image, ImageOps
+
+from .hours import DAYS, clean_day
+from .models import Center
+
+User = get_user_model()
+
+LOGO_MAX_BYTES = 4 * 1024 * 1024
+LOGO_MAX_SIDE = 512
+LOGO_FORMATS = {'PNG', 'JPEG', 'WEBP'}
+
+
+class StyledMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field.widget, forms.HiddenInput):
+                field.widget.attrs['class'] = (field.widget.attrs.get('class', '') + ' input').strip()
+
+
+class TrainerForm(StyledMixin, forms.Form):
+    first_name = forms.CharField(label='Nombre', max_length=150)
+    last_name = forms.CharField(label='Apellidos', max_length=150, required=False)
+    email = forms.EmailField(label='Email', help_text='Con él entra en la web y en la app.')
+    phone = forms.CharField(label='Teléfono', max_length=20, required=False,
+                            help_text='Para mandarle la invitación por WhatsApp.')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Ya hay una cuenta con este email.')
+        return email
+
+
+class CenterCreateForm(TrainerForm):
+    name = forms.CharField(label='Nombre del centro', max_length=120)
+
+
+class CenterForm(StyledMixin, forms.ModelForm):
+    """Marca y ficha del centro. El horario son siete campos, uno por día."""
+
+    remove_logo = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    class Meta:
+        model = Center
+        fields = ['name', 'tagline', 'logo', 'brand_color', 'phone', 'support_email', 'website',
+                  'address', 'maps_url', 'rating']
+        widgets = {'brand_color': forms.HiddenInput, 'logo': forms.FileInput(attrs={'accept': 'image/png,image/jpeg,image/webp'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        hours = self.instance.hours or [''] * 7
+        for i, day in enumerate(DAYS):
+            self.fields[f'hours_{i}'] = forms.CharField(
+                label=day, required=False, max_length=80, initial=hours[i],
+                widget=forms.TextInput(attrs={'class': 'input', 'placeholder': 'Cerrado'}))
+
+    @property
+    def hour_fields(self):
+        return [self[f'hours_{i}'] for i in range(7)]
+
+    def clean_brand_color(self):
+        return (self.cleaned_data.get('brand_color') or '').strip().lower()
+
+    def clean_logo(self):
+        """Se vuelve a guardar como PNG pequeño: ni tipos raros ni metadatos."""
+        upload = self.cleaned_data.get('logo')
+        if not upload or 'logo' not in self.files:
+            return upload
+        if upload.size > LOGO_MAX_BYTES:
+            raise forms.ValidationError('El logo no puede pasar de 4 MB.')
+        try:
+            upload.seek(0)
+            with Image.open(upload) as image:
+                if image.format not in LOGO_FORMATS:
+                    raise forms.ValidationError('Sube el logo en PNG, JPG o WebP.')
+                image = ImageOps.exif_transpose(image).convert('RGBA')
+        except (OSError, Image.DecompressionBombError) as exc:
+            raise forms.ValidationError('No se puede leer esa imagen.') from exc
+        image.thumbnail((LOGO_MAX_SIDE, LOGO_MAX_SIDE))
+        buffer = BytesIO()
+        image.save(buffer, format='PNG', optimize=True)
+        return ContentFile(buffer.getvalue(), name=f'{self.instance.slug}.png')
+
+    def clean(self):
+        cleaned = super().clean()
+        hours = []
+        for i in range(7):
+            try:
+                hours.append(clean_day(cleaned.get(f'hours_{i}')))
+            except ValueError as exc:
+                self.add_error(f'hours_{i}', str(exc))
+                hours.append('')
+        cleaned['hours'] = hours if any(hours) else []
+        return cleaned
+
+    def save(self, commit=True):
+        self.instance.hours = self.cleaned_data['hours']
+        if self.cleaned_data.get('remove_logo') and 'logo' not in self.files:
+            self.instance.logo = ''
+        return super().save(commit)

@@ -1,0 +1,16 @@
+{% extends "platform/base.html" %}
+{% block title %}Nuevo centro{% endblock %}
+{% block mobile_title %}Nuevo centro{% endblock %}
+{% block crumbs %}{% url 'platform:centers' as href %}{% include "platform/_crumb.html" with label="Centros" %}{% endblock %}
+{% block page_title %}Nuevo centro{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Al crearlo tendrás la invitación para su primer entrenador.</p>{% endblock %}
+{% block content %}
+<form method="post" class="max-w-xl space-y-6">{% csrf_token %}
+    <section class="card p-5 sm:p-6">{% include "platform/_field.html" with field=form.name %}</section>
+    <section class="card space-y-4 p-5 sm:p-6">
+        <h2 class="section-title">Su entrenador</h2>
+        {% include "platform/_trainer_fields.html" %}
+    </section>
+    <div class="flex justify-end gap-2"><a href="{% url 'platform:centers' %}" class="btn-ghost">Cancelar</a><button class="btn-primary">Crear centro</button></div>
+</form>
+{% endblock %}

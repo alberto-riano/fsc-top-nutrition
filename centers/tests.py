@@ -227,7 +227,7 @@ class PlatformTests(CenterTestCase):
             self.assertFalse(model.objects.for_user(root).exists())
         self.assertEqual(self.a.api(root).get('/api/v1/trainer/clients/').status_code, 403)
         self.client.force_login(root)
-        self.assertRedirects(self.client.get(reverse('dashboard:home')), reverse('admin:index'))
+        self.assertRedirects(self.client.get(reverse('dashboard:home')), reverse('platform:centers'))
 
     def test_superuser_with_center_only_sees_it(self):
         User.objects.filter(pk=self.a.trainer.pk).update(is_superuser=True, is_staff=True)
@@ -235,7 +235,7 @@ class PlatformTests(CenterTestCase):
         self.assertEqual([c['id'] for c in res.json()], [str(self.a.profile.pk)])
 
     def test_admin_is_only_for_the_platform(self):
-        User.objects.filter(pk=self.a.trainer.pk).update(is_staff=True)
+        User.objects.filter(pk=self.a.trainer.pk).update(is_staff=True, is_superuser=True)
         self.client.force_login(User.objects.get(pk=self.a.trainer.pk))
         self.assertEqual(self.client.get(reverse('admin:index')).status_code, 302)
 
@@ -288,3 +288,128 @@ class FileTests(CenterTestCase):
                              (self.b.trainer, 404)):
             self.client.force_login(user)
             self.assertEqual(self.client.get(url).status_code, status, user)
+
+
+class PanelTests(CenterTestCase):
+    """El panel de la plataforma (/plataforma/)."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = User.objects.create_superuser(username='root', email='root@x.com', password='x')
+        self.client.force_login(self.root)
+        self.url = reverse('platform:customize', args=[self.a.center.pk])
+
+    def save(self, **data):
+        return self.client.post(self.url, {'name': 'Centro a', **data})
+
+    def center(self):
+        return Center.objects.get(pk=self.a.center.pk)
+
+    def test_login_lands_on_the_panel(self):
+        self.client.logout()
+        res = self.client.post(reverse('accounts:login'), {'username': 'root@x.com', 'password': 'x'}, follow=True)
+        self.assertEqual(res.redirect_chain[-1][0], reverse('platform:centers'))
+        self.assertContains(res, 'Centro a')
+        self.assertContains(res, 'Centro b')
+
+    def test_nobody_else_gets_in(self):
+        User.objects.filter(pk=self.b.trainer.pk).update(is_superuser=True, is_staff=True)
+        pages = [reverse('platform:centers'), reverse('platform:center_create'), reverse('platform:theme'), self.url,
+                 reverse('platform:center', args=[self.a.center.pk]),
+                 reverse('platform:trainer_create', args=[self.a.center.pk]),
+                 reverse('platform:trainer_invite', args=[self.a.trainer.pk]),
+                 reverse('platform:trainer_revoke', args=[self.a.trainer.pk])]
+        for who in (self.a.trainer, self.a.client_user, self.b.trainer):
+            self.client.force_login(User.objects.get(pk=who.pk))
+            for page in pages:
+                self.assertEqual(self.client.get(page).status_code, 403, page)
+                self.assertEqual(self.client.post(page).status_code, 403, page)
+        self.client.logout()
+        for page in pages:
+            self.assertEqual(self.client.get(page).status_code, 302, page)
+
+    def test_platform_account_does_not_enter_the_app(self):
+        res = APIClient().post('/api/v1/auth/login/', {'email': 'root@x.com', 'password': 'x'}, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_list_counts(self):
+        res = self.client.get(reverse('platform:centers'))
+        a = next(c for c in res.context['centers'] if c.slug == 'a')
+        self.assertEqual((a.client_count, a.trainer_count, a.recent_sessions), (1, 1, 1))
+
+    def test_new_center_and_its_trainer_can_start(self):
+        res = self.client.post(reverse('platform:center_create'), {
+            'name': 'Centro A', 'first_name': 'Nuria', 'email': 'Nuria@x.com', 'phone': '600111222'}, follow=True)
+        trainer = User.objects.get(email='nuria@x.com')
+        self.assertEqual(trainer.center.slug, 'centro-a')
+        self.assertContains(res, 'Centro A')
+        self.assertIn('wa.me/34600111222', res.context['invite']['whatsapp_url'])
+        self.client.logout()
+        link = res.context['invite']['url']
+        self.client.post(link, {'new_password1': 'Secreta-123-x', 'new_password2': 'Secreta-123-x'})
+        html = self.client.get(reverse('clients:list')).content.decode()
+        self.assertNotIn('Clientea', html)
+
+    def test_repeated_email_is_rejected_without_leaving_a_center_behind(self):
+        res = self.client.post(reverse('platform:center_create'), {
+            'name': 'X', 'first_name': 'X', 'email': 'ROOT@x.com'})
+        self.assertIn('email', res.context['form'].errors)
+        self.assertEqual(Center.objects.count(), 2)
+
+    def test_revoked_trainer_is_out_even_with_an_old_invite(self):
+        page = reverse('platform:trainer_invite', args=[self.a.trainer.pk])
+        link = self.client.get(page).context['invite']['url']
+        session = self.client_class()
+        session.force_login(self.a.trainer)
+        self.client.post(reverse('platform:trainer_revoke', args=[self.a.trainer.pk]))
+        self.assertEqual(session.get(reverse('clients:list')).status_code, 403)
+        self.assertEqual(self.client_class().get(link).status_code, 400)
+
+    def test_customization_reaches_web_and_app(self):
+        res = self.save(brand_color='#E11D48', tagline='Frase', phone='600', logo=png(), hours_0='9:00-14:00')
+        self.assertEqual(res.status_code, 302, getattr(res, 'context', None) and res.context['form'].errors)
+        data = self.a.api(User.objects.get(pk=self.a.client_user.pk)).get('/api/v1/me/').json()['center']
+        self.assertEqual((data['tagline'], data['phone']), ('Frase', '600'))
+        self.assertEqual(data['hours'][0], {'day': 'Lunes', 'range': '09:00–14:00'})
+        self.assertEqual(data['hours'][6]['range'], 'Cerrado')
+        self.assertTrue(data['theme']['dark']['brand'].startswith('#'))
+        self.client.logout()
+        logo = self.client.get(data['logo_url'])
+        self.assertEqual((logo.status_code, logo['Content-Type']), (200, 'image/png'))
+        self.client.force_login(self.a.client_user)
+        self.assertContains(self.client.get(reverse('dashboard:home')), '--brand-500: 225 29 72')
+        self.client.force_login(self.b.client_user)
+        self.assertNotContains(self.client.get(reverse('dashboard:home')), ':root')
+        # Un centro sin personalizar lleva los colores de TraCoach.
+        other = self.b.api(self.b.client_user).get('/api/v1/me/').json()['center']
+        self.assertEqual((other['theme'], other['logo_url'], other['hours']), (None, None, []))
+
+    def test_logo_is_kept_replaced_and_removed(self):
+        self.save(logo=png())
+        first = self.center().logo.name
+        self.save(tagline='otra')
+        self.assertEqual(self.center().logo.name, first)
+        self.save(remove_logo='on')
+        self.assertFalse(self.center().logo)
+        self.assertEqual(self.client.get(reverse('center_logo', args=['a'])).status_code, 404)
+
+    def test_bad_data_is_rejected(self):
+        svg = SimpleUploadedFile('x.svg', b'<svg onload="alert(1)"/>', content_type='image/svg+xml')
+        for field, value in (('logo', svg), ('brand_color', 'red;}'), ('hours_0', 'por la mañana'),
+                             ('hours_1', '14:00-10:00'), ('hours_2', '10:00-14:00, 13:00-15:00'),
+                             ('website', 'javascript:alert(1)'), ('rating', '7')):
+            res = self.save(**{field: value})
+            self.assertEqual(res.status_code, 200, field)
+            self.assertIn(field, res.context['form'].errors)
+        self.assertEqual(self.center().brand_color, '')
+
+    def test_every_palette_color_is_readable(self):
+        from .theme import APP_DARK_SURFACE, app_theme, contrast, web_scale
+        from .views import PALETTE
+        for color in [*PALETTE, '#ffffff', '#000000', '#ffff00', '#00ff00', '#808080']:
+            app, web = app_theme(color), web_scale(color)
+            self.assertGreaterEqual(contrast(app['dark']['brand'], APP_DARK_SURFACE), 4.5, color)
+            self.assertGreaterEqual(contrast(app['light']['brand'], '#ffffff'), 4.5, color)
+            self.assertGreaterEqual(contrast(web[600], '#ffffff'), 4.5, color)
+            for tone in app.values():
+                self.assertGreaterEqual(contrast(tone['brand'], tone['onBrand']), 4.5, color)

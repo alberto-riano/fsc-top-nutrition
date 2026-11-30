@@ -1,0 +1,135 @@
+{% extends "platform/base.html" %}
+{% block title %}Personalizar {{ center.name }}{% endblock %}
+{% block mobile_title %}Personalizar{% endblock %}
+{% block crumbs %}{% url 'platform:center' center.pk as href %}{% include "platform/_crumb.html" with label=center.name %}{% endblock %}
+{% block page_title %}Personalizar{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Cómo se ve {{ SITE_NAME }} para los clientes y entrenadores de este centro.</p>{% endblock %}
+{% block content %}
+{{ theme|json_script:"theme" }}
+<form method="post" enctype="multipart/form-data" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" x-data="customizer('{% url 'platform:theme' %}')" x-init="load()">{% csrf_token %}
+    <div class="space-y-6">
+        {% if form.errors %}<p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">No se ha guardado: revisa los campos marcados.</p>{% endif %}
+
+        <section class="card space-y-5 p-5 sm:p-6">
+            <h2 class="section-title">Marca</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+                {% include "platform/_field.html" with field=form.name %}
+                {% include "platform/_field.html" with field=form.tagline %}
+            </div>
+            <div>
+                <span class="label">Logo</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <img x-show="logo" x-cloak :src="logo" alt="" class="h-full w-full object-contain">
+                        <span x-show="!logo" class="text-xs text-gray-400">Sin logo</span>
+                    </span>
+                    <label class="btn-secondary cursor-pointer" for="id_logo">Elegir imagen</label>
+                    <button type="button" class="btn-ghost" x-show="logo" x-cloak @click="removeLogo()">Quitar</button>
+                    <span class="relative"><span class="sr-only" @change="pickLogo($event)">{{ form.logo }}</span></span>
+                    <input type="hidden" name="remove_logo" :value="removed ? 'on' : ''">
+                </div>
+                <p class="mt-1.5 text-xs text-gray-500">Cuadrado y con fondo, en PNG, JPG o WebP. Máximo 4 MB.</p>
+                {% for error in form.logo.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+            <div>
+                <span class="label" id="color-label">Color</span>
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="color-label">
+                    <button type="button" @click="setColor('')" :aria-pressed="!color" class="inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold ring-1 ring-inset ring-gray-300" :class="!color && '!ring-2 !ring-gray-900'">TraCoach</button>
+                    {% for tone in palette %}
+                    <button type="button" @click="setColor('{{ tone }}')" :aria-pressed="color === '{{ tone }}'" aria-label="Color {{ tone }}" class="h-9 w-9 rounded-lg" :class="color === '{{ tone }}' && 'ring-2 ring-gray-900 ring-offset-2'" style="background: {{ tone }}"></button>
+                    {% endfor %}
+                    <label class="inline-flex h-9 items-center gap-2 rounded-lg px-2 text-xs font-semibold ring-1 ring-inset ring-gray-300">
+                        <input type="color" :value="color || '#0b9a6b'" @input.debounce.200ms="setColor($event.target.value)" class="h-6 w-6 cursor-pointer border-0 bg-transparent p-0">Otro
+                    </label>
+                </div>
+                <input type="hidden" name="brand_color" :value="color">
+                <p class="mt-1.5 text-xs text-gray-500">Se ajusta solo para que los textos y botones se lean bien.</p>
+                {% for error in form.brand_color.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+        </section>
+
+        <section class="card space-y-4 p-5 sm:p-6">
+            <h2 class="section-title">Contacto</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+                {% include "platform/_field.html" with field=form.phone %}
+                {% include "platform/_field.html" with field=form.support_email %}
+                {% include "platform/_field.html" with field=form.website %}
+                {% include "platform/_field.html" with field=form.rating %}
+            </div>
+            {% include "platform/_field.html" with field=form.address %}
+            {% include "platform/_field.html" with field=form.maps_url %}
+        </section>
+
+        <section class="card p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="section-title">Horario</h2>
+                <button type="button" class="btn-ghost" @click="copyMonday()">Copiar el lunes a la semana</button>
+            </div>
+            <p class="mt-1 text-xs text-gray-500">Por ejemplo 10:30–14:30, 17:00–21:00. Vacío es cerrado.</p>
+            <div class="mt-4 space-y-2">
+                {% for field in form.hour_fields %}
+                <div class="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3">
+                    <label for="{{ field.id_for_label }}" class="text-sm font-medium text-gray-700">{{ field.label }}</label>
+                    <div>{{ field }}{% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        <div class="flex justify-end gap-2"><a href="{% url 'platform:center' center.pk %}" class="btn-ghost">Cancelar</a><button class="btn-primary">Guardar</button></div>
+    </div>
+
+    <aside class="lg:sticky lg:top-8 lg:self-start" aria-label="Vista previa">
+        <p class="label">Así se verá la app</p>
+        <div class="overflow-hidden rounded-[2rem] border-[6px] border-gray-900 p-4 pb-6" style="background:#06121e; color:#f1f5f9">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl text-sm font-bold" :style="logo ? 'background:#fff' : `background:${c.brandSoft};color:${c.brand}`">
+                    <img x-show="logo" :src="logo" alt="" class="h-full w-full object-contain"><span x-show="!logo" x-text="(name || '?').slice(0, 1).toUpperCase()"></span>
+                </span>
+                <span class="min-w-0"><span class="block truncate text-sm font-bold" x-text="name"></span><span class="block truncate text-[11px]" style="color:#7f93a8" x-text="tagline"></span></span>
+            </div>
+            <div class="mt-4 rounded-2xl p-4" style="background:linear-gradient(160deg,#0b2338,#06121e);border:1px solid #1b3249">
+                <p class="text-[10px] font-bold uppercase tracking-wider" :style="`color:${c.brand}`">Bono individual</p>
+                <p class="mt-1 text-3xl font-extrabold">8 <span class="text-xs font-medium" style="color:#7f93a8">sesiones</span></p>
+                <div class="mt-3 h-1.5 rounded-full" style="background:rgba(255,255,255,.12)"><div class="h-full w-4/5 rounded-full" :style="`background:${c.brand}`"></div></div>
+            </div>
+            <div class="mt-3 flex items-center justify-between rounded-2xl p-3" style="background:#0d1e30;border:1px solid #1b3249">
+                <span class="text-xs font-semibold">Press banca</span><span class="rounded-full px-2 py-0.5 text-[11px] font-bold" :style="`background:${c.brandSoft};color:${c.brand}`">Récord</span>
+            </div>
+            <div class="mt-4 rounded-xl py-3 text-center text-sm font-bold" :style="`background:${c.brand};color:${c.onBrand}`">Renovar mi bono</div>
+        </div>
+    </aside>
+</form>
+<script>
+    function customizer(url) {
+        const start = JSON.parse(document.getElementById('theme').textContent);
+        // Los de TraCoach (src/constants/theme.ts en la app).
+        const DEFAULT = { brand: '#5fdcae', onBrand: '#04241a', brandSoft: '#123a33' };
+        return {
+            ...start, c: DEFAULT, removed: false,
+            load() {
+                document.getElementById('id_name').addEventListener('input', (e) => { this.name = e.target.value });
+                document.getElementById('id_tagline').addEventListener('input', (e) => { this.tagline = e.target.value });
+                this.setColor(this.color);
+            },
+            async setColor(color) {
+                this.color = color;
+                if (!color) { this.c = DEFAULT; return }
+                const response = await fetch(`${url}?color=${encodeURIComponent(color)}`);
+                // Si mientras tanto se eligió otro, esta respuesta ya no vale.
+                if (response.ok && this.color === color) this.c = (await response.json()).app.dark;
+            },
+            pickLogo(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                this.removed = false;
+                this.logo = URL.createObjectURL(file);
+            },
+            removeLogo() { this.logo = ''; this.removed = true; document.getElementById('id_logo').value = '' },
+            copyMonday() {
+                const monday = document.getElementById('id_hours_0').value;
+                for (let i = 1; i < 5; i++) document.getElementById(`id_hours_${i}`).value = monday;
+            },
+        };
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "platform/base.html" %}
+{% block title %}Centros{% endblock %}
+{% block mobile_title %}Centros{% endblock %}
+{% block page_title %}Centros{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Quién usa {{ SITE_NAME }} y cómo le va.</p>{% endblock %}
+{% block page_actions %}<a href="{% url 'platform:center_create' %}" class="btn-primary">Nuevo centro</a>{% endblock %}
+{% block content %}
+<dl class="grid grid-cols-2 overflow-hidden rounded-2xl border border-gray-200 bg-white sm:grid-cols-4">
+    {% for label, value in stats %}
+    <div class="border-gray-100 p-5 [&:nth-child(even)]:border-l sm:[&:not(:first-child)]:border-l [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0">
+        <dt class="text-xs font-medium text-gray-500">{{ label }}</dt>
+        <dd class="mt-1 text-2xl font-extrabold tabular-nums text-gray-900">{{ value }}</dd>
+    </div>
+    {% endfor %}
+</dl>
+
+<ul class="mt-6 divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
+    {% for center in centers %}
+    <li>
+        <a href="{% url 'platform:center' center.pk %}" class="flex items-center gap-4 px-4 py-4 transition-colors hover:bg-gray-50 sm:px-5">
+            {% include "platform/_mark.html" with size="h-11 w-11" %}
+            <span class="min-w-0 flex-1">
+                <span class="block truncate font-semibold text-gray-900">{{ center.name }}</span>
+                <span class="block truncate text-sm text-gray-500">{{ center.client_count }} cliente{{ center.client_count|pluralize }} · {{ center.trainer_count }} entrenador{{ center.trainer_count|pluralize:"es" }}</span>
+            </span>
+            <span class="hidden text-right text-sm sm:block">
+                <span class="block font-semibold tabular-nums text-gray-900">{{ center.recent_sessions }} sesion{{ center.recent_sessions|pluralize:",es" }}</span>
+                <span class="block text-xs text-gray-500">{% if center.last_session %}última, {{ center.last_session|date:"j M" }}{% else %}aún sin sesiones{% endif %}</span>
+            </span>
+            {% if center.trainer_count == 0 %}<span class="badge badge-amber">Sin activar</span>
+            {% elif center.recent_sessions %}<span class="badge badge-green">Activo</span>
+            {% else %}<span class="badge badge-gray">Sin actividad</span>{% endif %}
+        </a>
+    </li>
+    {% empty %}
+    <li class="p-10 text-center text-sm text-gray-500">Todavía no hay ningún centro. <a href="{% url 'platform:center_create' %}" class="font-semibold text-brand-600">Crea el primero</a>.</li>
+    {% endfor %}
+</ul>
+{% endblock %}
