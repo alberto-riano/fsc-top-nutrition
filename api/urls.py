@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import views
+from . import center, records, views
 
 app_name = 'api'
 
@@ -37,4 +37,22 @@ urlpatterns = [
     path('trainer/products/', views.TrainerProductListCreateView.as_view(), name='trainer-products'),
     path('trainer/products/<uuid:pk>/', views.TrainerProductDetailView.as_view(), name='trainer-product-detail'),
     path('trainer/clients/<uuid:client_pk>/plans/', views.TrainerPlanListCreateView.as_view(), name='trainer-plans'),
+
+    # Corregir lo apuntado
+    path('trainer/sessions/', records.GroupSessionView.as_view(), name='trainer-sessions'),
+    path('trainer/sessions/undo/', records.UndoSessionsView.as_view(), name='trainer-sessions-undo'),
+    path('trainer/sessions/<uuid:pk>/', records.SessionView.as_view(), name='trainer-session'),
+    path('trainer/bonos/<uuid:pk>/', records.BonoView.as_view(), name='trainer-bono'),
+    path('trainer/plans/<uuid:pk>/', records.PlanView.as_view(), name='trainer-plan'),
+    path('trainer/metrics/body/<uuid:pk>/', records.BodyView.as_view(), name='trainer-body'),
+    path('trainer/metrics/circumference/<uuid:pk>/', records.CircumferenceView.as_view(), name='trainer-circ'),
+    path('trainer/metrics/strength/<uuid:pk>/', records.StrengthView.as_view(), name='trainer-strength'),
+    path('trainer/metrics/endurance/<uuid:pk>/', records.EnduranceView.as_view(), name='trainer-endurance'),
+
+    # El centro
+    path('trainer/today/', center.TodayView.as_view(), name='trainer-today'),
+    path('trainer/center/', center.CenterSummaryView.as_view(), name='trainer-center'),
+    path('trainer/team/', center.TeamView.as_view(), name='trainer-team'),
+    path('trainer/team/<uuid:pk>/', center.TeamMemberView.as_view(), name='trainer-team-member'),
+    path('trainer/team/<uuid:pk>/invite/', center.TeamInviteView.as_view(), name='trainer-team-invite'),
 ]

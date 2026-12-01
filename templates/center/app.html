@@ -1,0 +1,27 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0a1a2a">
+    <title>Descargar {{ SITE_NAME }}</title>
+    <meta name="description" content="Tu entrenamiento, tu progreso y tu plan, en el móvil.">
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/brand/icon-192.png' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="font-sans antialiased">
+<main class="hero !rounded-none flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center">
+    <img src="{% static 'img/brand/icon-192.png' %}" alt="" class="h-24 w-24 rounded-[1.6rem] ring-1 ring-white/10">
+    <h1 class="mt-5 text-4xl font-extrabold">{{ SITE_NAME }}</h1>
+    <p class="mt-2 max-w-sm text-white/70">Tu entrenamiento, tu progreso y tu plan, en el móvil.</p>
+    <div class="mt-8 w-full max-w-xs space-y-3">
+        {% if ios_url %}<a href="{{ ios_url }}" class="flex min-h-12 items-center justify-center rounded-xl bg-brand-300 px-4 font-bold text-[#06121e] hover:opacity-90">Descargar para iPhone</a>{% endif %}
+        {% if android_url %}<a href="{{ android_url }}" class="flex min-h-12 items-center justify-center rounded-xl bg-brand-300 px-4 font-bold text-[#06121e] hover:opacity-90">Descargar para Android</a>{% endif %}
+        {% if not ios_url and not android_url %}<p class="rounded-xl bg-white/10 px-4 py-3 text-sm">La app llega muy pronto a la App Store. Mientras, tienes lo mismo en la web.</p>{% endif %}
+        <a href="{% url 'accounts:login' %}" class="flex min-h-12 items-center justify-center rounded-xl border border-white/20 px-4 font-semibold hover:bg-white/10">Entrar desde la web</a>
+    </div>
+    <p class="mt-10 text-xs text-white/60">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></p>
+</main>
+</body>
+</html>

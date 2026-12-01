@@ -15,10 +15,10 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {% include 'clients/_field.html' with field=form.first_name %}
                 {% include 'clients/_field.html' with field=form.last_name %}
-                {% include 'clients/_field.html' with field=form.email %}
+                {% if form.email %}{% include 'clients/_field.html' with field=form.email %}{% endif %}
                 {% include 'clients/_field.html' with field=form.phone %}
             </div>
-            {% include 'clients/_field.html' with field=form.initial_password %}
+            {% if form.initial_password %}{% include 'clients/_field.html' with field=form.initial_password %}{% else %}<p class="text-xs text-gray-500">El email y la baja los cambia quien administra el centro.</p>{% endif %}
         </div>
 
         <div class="card p-6 space-y-4">
@@ -29,9 +29,10 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {% include 'clients/_field.html' with field=form.sex %}
                 {% include 'clients/_field.html' with field=form.start_date %}
-                <label class="flex items-center gap-2.5 text-sm font-medium text-gray-600 sm:mt-8">
+                {% if form.trainer %}{% include 'clients/_field.html' with field=form.trainer %}{% endif %}
+                {% if form.active %}<label class="flex items-center gap-2.5 text-sm font-medium text-gray-600 sm:mt-8">
                     {{ form.active }} {{ form.active.label }}
-                </label>
+                </label>{% endif %}
             </div>
             {% include 'clients/_field.html' with field=form.goal %}
         </div>

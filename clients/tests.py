@@ -12,7 +12,7 @@ User = get_user_model()
 
 
 def trainer():
-    return User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin')
+    return User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin', is_center_admin=True)
 
 
 def client_profile(email='c@demo.com', profile_type='completo'):

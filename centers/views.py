@@ -1,20 +1,24 @@
 """El panel de la plataforma: los centros que usan TraCoach."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Max, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from accounts.decorators import platform_required
+from accounts.decorators import manager_required, platform_required
 from bonos.models import Session
 from clients.models import ClientProfile
 
 from . import services
-from .forms import CenterCreateForm, CenterForm, TrainerForm
+from .forms import CenterCreateForm, CenterForm, TeamMemberForm
 from .models import Center
 from .theme import HEX, app_theme, web_scale
 
@@ -35,10 +39,6 @@ def center_logo(request, slug):
         raise Http404 from exc
     response['Cache-Control'] = 'public, max-age=86400'
     return response
-
-
-def _trainers(center):
-    return User.objects.filter(center=center).filter(Q(role='admin') | Q(is_superuser=True))
 
 
 def _activity(centers):
@@ -99,7 +99,7 @@ def center_detail(request, pk):
     ]
     return render(request, 'platform/center_detail.html', {
         'center': center,
-        'trainers': _trainers(center).order_by('-is_active', 'first_name'),
+        'trainers': services.team(center.pk).order_by('-is_active', 'first_name'),
         'active_clients': clients.filter(active=True).count(),
         'total_clients': clients.count(),
         'recent_sessions': row['recent'] if row else 0,
@@ -110,9 +110,7 @@ def center_detail(request, pk):
     })
 
 
-@platform_required
-def center_customize(request, pk):
-    center = get_object_or_404(Center, pk=pk)
+def _customize(request, center, *, layout, url, back_url, theme_url):
     form = CenterForm(request.POST or None, request.FILES or None, instance=center)
     if request.method == 'POST':
         old = center.logo.name
@@ -121,20 +119,29 @@ def center_customize(request, pk):
             if old and old != center.logo.name:
                 center.logo.storage.delete(old)
             messages.success(request, 'Personalización guardada.')
-            return redirect('platform:customize', pk=center.pk)
+            return redirect(url)
         # El form ha tocado la instancia: la cabecera debe seguir con lo guardado.
-        center = Center.objects.get(pk=pk)
+        center = Center.objects.get(pk=center.pk)
     return render(request, 'platform/customize.html', {
         'center': center, 'form': form, 'palette': PALETTE, 'nav': 'centers',
+        'layout': layout, 'back_url': back_url, 'theme_url': theme_url,
         'theme': {'color': form['brand_color'].value() or '', 'name': form['name'].value() or '',
                   'tagline': form['tagline'].value() or '', 'logo': center.logo_url},
     })
 
 
 @platform_required
+def center_customize(request, pk):
+    center = get_object_or_404(Center, pk=pk)
+    return _customize(
+        request, center, layout='platform/base.html', url=reverse('platform:customize', args=[pk]),
+        back_url=reverse('platform:center', args=[pk]), theme_url=reverse('platform:theme'))
+
+
+@platform_required
 def trainer_create(request, pk):
     center = get_object_or_404(Center, pk=pk)
-    form = TrainerForm(request.POST or None)
+    form = TeamMemberForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         trainer = services.create_trainer(center, **form.cleaned_data)
         messages.success(request, f'{trainer.first_name} ya tiene cuenta. Mándale la invitación.')
@@ -167,10 +174,85 @@ def trainer_revoke(request, pk):
 
 
 @platform_required
+@require_POST
+def trainer_admin(request, pk):
+    trainer = _trainer_or_404(pk)
+    trainer.is_center_admin = request.POST.get('admin') == '1'
+    trainer.save(update_fields=['is_center_admin'])
+    messages.success(request, f'{trainer.display_name} {"ya administra" if trainer.is_center_admin else "ya no administra"} el centro.')
+    return redirect('platform:center', pk=trainer.center_id)
+
+
+@login_required
 @require_GET
 def theme_preview(request):
     """Los tonos que salen de un color, para la vista previa."""
+    if not (request.user.is_platform or request.user.is_manager):
+        raise PermissionDenied
     color = (request.GET.get('color') or '').lower()
     if not HEX.match(color):
         return JsonResponse({'detail': 'Color no válido.'}, status=400)
     return JsonResponse({'app': app_theme(color), 'web': web_scale(color)})
+
+
+# -- El propio centro, para quien lo administra -------------------------------
+
+@manager_required
+@require_GET
+def my_team(request):
+    return render(request, 'center/team.html', {'members': services.members(request.user.center_id)})
+
+
+@manager_required
+def my_team_add(request):
+    form = TeamMemberForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        member = services.create_trainer(request.user.center, **form.cleaned_data)
+        messages.success(request, f'{member.first_name} ya tiene cuenta. Mándale la invitación.')
+        return redirect('center:team_invite', pk=member.pk)
+    return render(request, 'center/member_form.html', {'form': form})
+
+
+def _my_member(request, pk):
+    """Del propio equipo, menos uno mismo y las cuentas de Trackaria."""
+    return get_object_or_404(
+        services.team(request.user.center_id).filter(is_superuser=False).exclude(pk=request.user.pk), pk=pk)
+
+
+@manager_required
+@require_GET
+def my_team_invite(request, pk):
+    member = _my_member(request, pk)
+    return render(request, 'center/invite.html', {'member': member, 'invite': services.trainer_invite(request, member)})
+
+
+@manager_required
+@require_POST
+def my_team_admin(request, pk):
+    member = _my_member(request, pk)
+    member.is_center_admin = request.POST.get('admin') == '1'
+    member.save(update_fields=['is_center_admin'])
+    messages.success(request, f'{member.display_name} {"ya administra" if member.is_center_admin else "ya no administra"} el centro.')
+    return redirect('center:team')
+
+
+@manager_required
+@require_POST
+def my_team_revoke(request, pk):
+    member = _my_member(request, pk)
+    services.revoke_access(member)
+    messages.success(request, f'{member.display_name} ya no puede entrar.')
+    return redirect('center:team')
+
+
+@manager_required
+def my_customize(request):
+    return _customize(
+        request, request.user.center, layout='base.html', url=reverse('center:customize'),
+        back_url=reverse('center:team'), theme_url=reverse('platform:theme'))
+
+
+def app_download(request):
+    """El enlace de descarga de las invitaciones: no cambia aunque cambien las tiendas."""
+    return render(request, 'center/app.html', {
+        'ios_url': settings.APP_IOS_URL, 'android_url': settings.APP_ANDROID_URL})

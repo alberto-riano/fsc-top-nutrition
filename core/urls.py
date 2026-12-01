@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import RedirectView
-from centers.views import center_logo
+from centers.views import app_download, center_logo
 from .health import healthz
 
 urlpatterns = [
@@ -13,6 +13,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('plataforma/', include('centers.urls')),
     path('centro/<slug:slug>/logo/', center_logo, name='center_logo'),
+    path('centro/', include('centers.my_urls')),
+    path('app/', app_download, name='app_download'),
     path('api/v1/', include('api.urls')),
     path('', include('dashboard.urls')),
     path('accounts/', include('accounts.urls')),

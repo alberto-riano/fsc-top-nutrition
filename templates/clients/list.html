@@ -2,10 +2,10 @@
 {% block title %}Clientes · {{ SITE_NAME }}{% endblock %}
 {% block page_title %}Clientes{% endblock %}
 {% block header_actions %}
-<a href="{% url 'clients:create' %}" class="btn-primary">
+{% if user.is_manager %}<a href="{% url 'clients:create' %}" class="btn-primary">
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
     <span class="hidden sm:inline">Nuevo cliente</span>
-</a>
+</a>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -36,6 +36,10 @@
             {% for value, label in profile_choices %}
             <option value="{{ value }}" {% if profile_type == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
+        </select>
+        <select name="de" class="input sm:w-40" onchange="this.form.submit()" aria-label="Entrenador">
+            <option value="">Todo el centro</option>
+            <option value="mios" {% if mine %}selected{% endif %}>Mis clientes</option>
         </select>
         <select name="estado" class="input sm:w-36" onchange="this.form.submit()">
             <option value="activos" {% if show == 'activos' %}selected{% endif %}>Activos</option>

@@ -1,6 +1,7 @@
 from django.contrib.auth import authenticate
 from django.db.models import Count
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -8,8 +9,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from accounts.deletion import delete_account, is_last_trainer
+from accounts.deletion import delete_account, is_last_manager
 from bonos.models import Bono
+from bonos.services import NoSessionsLeft, register_sessions
 from clients.models import ClientProfile
 from clients.services import build_invite, suggest_username
 from metrics.models import (
@@ -18,14 +20,14 @@ from metrics.models import (
 from plans.models import Plan, Product
 from plans.services import remove_product
 
-from .permissions import ClientProfileMixin, IsTrainer, TrainerClientMixin
+from .permissions import ClientProfileMixin, IsTrainer, ManagerWrites, TrainerClientMixin
 from .serializers import (
     BodyMeasurementSerializer,
     BonoSerializer,
     CircumferenceMeasurementSerializer,
     ClientListItemSerializer,
     ClientProfileSerializer,
-    ClientSexSerializer,
+    ClientEditSerializer,
     DeviceTokenSerializer,
     EnduranceTestSerializer,
     EnduranceTestTypeSerializer,
@@ -96,16 +98,16 @@ class AccountDeleteView(APIView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'auth'
-    LAST_TRAINER = ('Eres el único entrenador del centro: si eliminas tu cuenta, nadie podrá '
-                    'gestionar a los clientes. Da de alta a otro entrenador antes desde el panel web.')
+    LAST_MANAGER = ('Eres la única persona que administra el centro: si eliminas tu cuenta, nadie podrá '
+                    'gestionarlo. Nombra antes a otra desde la pestaña Centro.')
 
     def get(self, request):
         user = request.user
         profile = getattr(user, 'client_profile', None)
-        blocked = is_last_trainer(user)
+        blocked = is_last_manager(user)
         return Response({
             'can_delete': not blocked,
-            'reason': self.LAST_TRAINER if blocked else '',
+            'reason': self.LAST_MANAGER if blocked else '',
             'sessions_left': profile.sessions_left if profile else 0,
         })
 
@@ -113,8 +115,8 @@ class AccountDeleteView(APIView):
         user = request.user
         if not user.check_password(request.data.get('password') or ''):
             return Response({'password': ['La contraseña no es correcta.']}, status=status.HTTP_400_BAD_REQUEST)
-        if is_last_trainer(user):
-            return Response({'detail': self.LAST_TRAINER}, status=status.HTTP_400_BAD_REQUEST)
+        if is_last_manager(user):
+            return Response({'detail': self.LAST_MANAGER}, status=status.HTTP_400_BAD_REQUEST)
         delete_account(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -132,7 +134,7 @@ class BonoListView(ClientProfileMixin, generics.ListAPIView):
     def get_queryset(self):
         return (
             Bono.objects.filter(client=self.get_client_profile())
-            .prefetch_related('sessions')
+            .prefetch_related('sessions__trainer')
         )
 
 
@@ -187,9 +189,9 @@ class DeviceTokenRegisterView(generics.CreateAPIView):
 # -- Entrenador ---------------------------------------------------------------
 
 class TrainerClientListView(generics.ListCreateAPIView):
-    """Clientes del entrenador. POST da de alta uno y devuelve su invitación."""
+    """Clientes del centro. POST (quien administra) da de alta uno y devuelve su invitación."""
 
-    permission_classes = [IsTrainer]
+    permission_classes = [ManagerWrites]
     serializer_class = ClientListItemSerializer
 
     def get_queryset(self):
@@ -209,29 +211,31 @@ class TrainerClientListView(generics.ListCreateAPIView):
 
 
 class TrainerClientDetailView(TrainerClientMixin, generics.RetrieveUpdateAPIView):
-    """Ficha del cliente. PATCH solo admite `sex` (la silueta del mapa corporal)."""
+    """Ficha del cliente; lo que puede cambiar cada uno, en ClientEditSerializer."""
 
     permission_classes = [IsTrainer]
     serializer_class = ClientProfileSerializer
     http_method_names = ['get', 'patch', 'head', 'options']
 
     def get_serializer_class(self):
-        return ClientSexSerializer if self.request.method == 'PATCH' else ClientProfileSerializer
+        return ClientEditSerializer if self.request.method == 'PATCH' else ClientProfileSerializer
 
-    def update(self, request, *args, **kwargs):
-        super().update(request, *args, **kwargs)
-        return Response(ClientProfileSerializer(self.get_object(), context=self.get_serializer_context()).data)
+    def patch(self, request, *args, **kwargs):
+        serializer = self.get_serializer(self.get_object(), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(ClientProfileSerializer(serializer.instance, context=self.get_serializer_context()).data)
 
     def get_object(self):
         return self.get_client()
 
 
 class TrainerBonoListView(TrainerClientMixin, generics.ListCreateAPIView):
-    permission_classes = [IsTrainer]
+    permission_classes = [ManagerWrites]
     serializer_class = TrainerBonoReadSerializer
 
     def get_queryset(self):
-        return Bono.objects.filter(client=self.get_client()).prefetch_related('sessions')
+        return Bono.objects.filter(client=self.get_client()).prefetch_related('sessions__trainer')
 
     def create(self, request, *args, **kwargs):
         client = self.get_client()
@@ -239,7 +243,7 @@ class TrainerBonoListView(TrainerClientMixin, generics.ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         bono = serializer.save(client=client)
         return Response({
-            'bono': TrainerBonoReadSerializer(bono).data,
+            'bono': TrainerBonoReadSerializer(bono, context=self.get_serializer_context()).data,
             'sessions_left': client.sessions_left,
             'queued_sessions': client.queued_sessions,
         }, status=status.HTTP_201_CREATED)
@@ -316,13 +320,16 @@ class TrainerMarkSessionView(TrainerClientMixin, APIView):
 
     def post(self, request, client_pk):
         client = self.get_client()
-        serializer = MarkSessionSerializer(data=request.data, context={'client': client})
+        serializer = MarkSessionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        session = serializer.save()
-        bono = session.bono
+        try:
+            session, = register_sessions(request.user, [client], **serializer.validated_data)
+        except NoSessionsLeft:
+            raise ValidationError('No hay ningún bono activo con sesiones disponibles.') from None
         return Response({
+            'session': str(session.pk),
             'sessions_left': client.sessions_left,
-            'bono_status': bono.status,
+            'bono_status': session.bono.status,
         }, status=status.HTTP_201_CREATED)
 
 

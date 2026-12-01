@@ -4,13 +4,13 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from accounts.decorators import trainer_required
+from accounts.decorators import manager_required, trainer_required
 from bonos.services import sessions_calendar_data
 from metrics import charts
 from metrics.models import Exercise, EnduranceTestType
 from .forms import ClientForm, PlayerQuestionnaireForm
 from .models import ClientProfile, PlayerQuestionnaire
-from .services import create_client_user, invitation_url, whatsapp_invite_url
+from .services import app_url, create_client_user, invitation_url, whatsapp_invite_url
 
 
 @trainer_required
@@ -18,8 +18,9 @@ def client_list(request):
     q = (request.GET.get('q') or '').strip()
     profile_type = request.GET.get('tipo') or ''
     show = request.GET.get('estado') or 'activos'
+    mine = request.GET.get('de') == 'mios'
 
-    clients = ClientProfile.objects.for_user(request.user).select_related('user').prefetch_related('bonos__sessions')
+    clients = ClientProfile.objects.for_user(request.user).select_related('user', 'trainer').prefetch_related('bonos__sessions')
     if q:
         clients = clients.filter(
             Q(user__first_name__icontains=q)
@@ -29,6 +30,8 @@ def client_list(request):
         )
     if profile_type:
         clients = clients.filter(profile_type=profile_type)
+    if mine:
+        clients = clients.filter(trainer=request.user)
     if show == 'activos':
         clients = clients.filter(active=True)
     elif show == 'inactivos':
@@ -42,6 +45,7 @@ def client_list(request):
         'q': q,
         'profile_type': profile_type,
         'show': show,
+        'mine': mine,
         'profile_choices': ClientProfile.PROFILE_CHOICES,
         'low_alerts': low_alerts,
         'total': len(clients),
@@ -49,10 +53,10 @@ def client_list(request):
     return render(request, 'clients/list.html', context)
 
 
-@trainer_required
+@manager_required
 def client_create(request):
     if request.method == 'POST':
-        form = ClientForm(request.POST)
+        form = ClientForm(request.POST, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 user = create_client_user(
@@ -73,7 +77,7 @@ def client_create(request):
                     'No definiste contraseña: genera el enlace de invitación desde la ficha.')
             return redirect('clients:detail', pk=profile.pk)
     else:
-        form = ClientForm()
+        form = ClientForm(user=request.user)
     return render(request, 'clients/form.html', {'form': form, 'is_create': True})
 
 
@@ -81,13 +85,13 @@ def client_create(request):
 def client_edit(request, pk):
     profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
     if request.method == 'POST':
-        form = ClientForm(request.POST, instance=profile)
+        form = ClientForm(request.POST, instance=profile, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 user = profile.user
                 user.first_name = form.cleaned_data['first_name']
                 user.last_name = form.cleaned_data['last_name']
-                user.email = form.cleaned_data['email']
+                user.email = form.cleaned_data.get('email', user.email)
                 user.phone = form.cleaned_data['phone']
                 new_password = form.cleaned_data.get('initial_password')
                 if new_password:
@@ -98,7 +102,7 @@ def client_edit(request, pk):
             messages.success(request, 'Ficha actualizada.')
             return redirect('clients:detail', pk=profile.pk)
     else:
-        form = ClientForm(instance=profile)
+        form = ClientForm(instance=profile, user=request.user)
     return render(request, 'clients/form.html', {'form': form, 'is_create': False, 'client': profile})
 
 
@@ -109,7 +113,7 @@ def client_invite_link(request, pk):
     context = {
         'client': profile,
         'invite_url': url,
-        'whatsapp_url': whatsapp_invite_url(profile.user, url),
+        'whatsapp_url': whatsapp_invite_url(profile.user, url, app_url(request)),
     }
     return render(request, 'clients/invite_link.html', context)
 
@@ -132,7 +136,7 @@ def questionnaire_edit(request, pk):
 
 @trainer_required
 def client_detail(request, pk):
-    profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
+    profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user', 'trainer'), pk=pk)
     tab = request.GET.get('tab') or 'resumen'
 
     bonos = list(profile.bonos.prefetch_related('sessions').all())

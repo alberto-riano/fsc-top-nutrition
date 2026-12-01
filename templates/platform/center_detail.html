@@ -18,7 +18,11 @@
                     <span class="block truncate text-sm font-semibold text-gray-900">{{ trainer.display_name }}</span>
                     <span class="block truncate text-xs text-gray-500">{{ trainer.email }}{% if trainer.last_login %} · entró el {{ trainer.last_login|date:"j M Y" }}{% endif %}</span>
                 </span>
+                {% if trainer.is_manager %}<span class="badge badge-green">Administra</span>{% endif %}
                 {% if not trainer.is_active %}<span class="badge badge-amber">Sin acceso</span>{% endif %}
+                {% if trainer.role == 'admin' and not trainer.is_superuser %}
+                <form method="post" action="{% url 'platform:trainer_admin' trainer.pk %}">{% csrf_token %}<input type="hidden" name="admin" value="{% if trainer.is_center_admin %}0{% else %}1{% endif %}"><button class="btn-ghost">{% if trainer.is_center_admin %}Quitar administración{% else %}Hacer administrador{% endif %}</button></form>
+                {% endif %}
                 {% if trainer.role == 'admin' %}
                 <a href="{% url 'platform:trainer_invite' trainer.pk %}" class="btn-ghost -ml-3 sm:ml-0">{% if trainer.is_active %}Nueva contraseña{% else %}Invitar{% endif %}</a>
                 {% if trainer.is_active %}

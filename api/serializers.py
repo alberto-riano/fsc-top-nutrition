@@ -10,6 +10,7 @@ from centers.models import Center
 from bonos.models import Bono, Session
 from clients.models import ClientProfile
 from metrics.body_map import FIELD_NAMES
+from centers.services import team
 from clients.services import create_client_user
 from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
@@ -39,12 +40,13 @@ class CenterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.ReadOnlyField()
     is_trainer = serializers.ReadOnlyField()
+    is_manager = serializers.ReadOnlyField()
     center = CenterSerializer(read_only=True)
 
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
-                  'display_name', 'is_trainer', 'center')
+                  'display_name', 'is_trainer', 'is_manager', 'center')
 
 
 class ClientProfileSerializer(serializers.ModelSerializer):
@@ -62,6 +64,9 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     active_bono_id = serializers.SerializerMethodField()
     username = serializers.CharField(source='user.email', read_only=True)
     phone = serializers.CharField(source='user.phone', read_only=True)
+    first_name = serializers.CharField(source='user.first_name', read_only=True)
+    last_name = serializers.CharField(source='user.last_name', read_only=True)
+    trainer_name = serializers.CharField(source='trainer.display_name', read_only=True, default=None)
     access_pending = serializers.SerializerMethodField()
 
     class Meta:
@@ -72,6 +77,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             'sessions_left', 'queued_sessions', 'active_bono_id', 'low_sessions_alert',
             'shows_body_composition', 'shows_strength_prs', 'shows_endurance_tests',
             'shows_plans', 'shows_metrics', 'username', 'phone', 'access_pending',
+            'first_name', 'last_name', 'trainer', 'trainer_name', 'guardian_name', 'guardian_phone',
         )
 
     def get_active_bono_id(self, obj):
@@ -88,9 +94,17 @@ def access_pending(user):
 
 
 class SessionSerializer(serializers.ModelSerializer):
+    trainer_name = serializers.CharField(source='trainer.display_name', read_only=True, default=None)
+
     class Meta:
         model = Session
-        fields = ('id', 'date', 'session_type', 'notes')
+        fields = ('id', 'date', 'session_type', 'notes', 'trainer', 'trainer_name', 'group')
+        read_only_fields = ('session_type', 'trainer', 'group')
+
+    def validate_date(self, value):
+        if value > timezone.now():
+            raise serializers.ValidationError('La fecha no puede ser futura.')
+        return value
 
 
 class BonoSerializer(serializers.ModelSerializer):
@@ -129,7 +143,7 @@ class BodyMeasurementSerializer(serializers.ModelSerializer):
             value = attrs.get(field)
             if value is not None and not (0 < value < 100):
                 raise serializers.ValidationError({field: f'El % de {label} debe estar entre 0 y 100.'})
-        fat, muscle = attrs.get('body_fat_pct'), attrs.get('muscle_mass_pct')
+        fat, muscle = (attrs.get(f, getattr(self.instance, f, None)) for f in ('body_fat_pct', 'muscle_mass_pct'))
         if fat is not None and muscle is not None and fat + muscle > 100:
             raise serializers.ValidationError('La grasa y el músculo juntos no pueden pasar del 100 %.')
         return attrs
@@ -141,28 +155,36 @@ class CircumferenceMeasurementSerializer(serializers.ModelSerializer):
         fields = ('id', 'date', *FIELD_NAMES, 'notes')
 
     def validate(self, attrs):
-        if not any(attrs.get(f) is not None for f in FIELD_NAMES):
+        if not any(attrs.get(f, getattr(self.instance, f, None)) is not None for f in FIELD_NAMES):
             raise serializers.ValidationError('Indica al menos una medida.')
         return attrs
 
 
 class TrainerBonoReadSerializer(BonoSerializer):
-    """El bono visto por el entrenador: con precio y notas, que el cliente no ve."""
+    """El bono visto por el equipo, con notas. El precio solo lo ve quien administra."""
 
     class Meta(BonoSerializer.Meta):
         fields = BonoSerializer.Meta.fields + ('price', 'notes')
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context['request'].user.is_manager:
+            data['price'] = None
+        return data
+
 
 class TrainerBonoSerializer(serializers.ModelSerializer):
-    """Alta de un bono desde la app del entrenador."""
+    """Alta y edición de un bono desde la app."""
 
     class Meta:
         model = Bono
-        fields = ('bono_type', 'sessions_total', 'price', 'purchase_date', 'expiry_date', 'notes')
+        fields = ('bono_type', 'sessions_total', 'price', 'purchase_date', 'expiry_date', 'notes', 'archived')
 
     def validate_sessions_total(self, value):
         if not 1 <= value <= 200:
             raise serializers.ValidationError('Indica entre 1 y 200 sesiones.')
+        if self.instance and value < self.instance.sessions_used:
+            raise serializers.ValidationError(f'Ya ha usado {self.instance.sessions_used}: no puede tener menos.')
         return value
 
     def validate_price(self, value):
@@ -171,8 +193,9 @@ class TrainerBonoSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        purchase = attrs.get('purchase_date') or date.today()
-        expiry = attrs.get('expiry_date')
+        old = self.instance
+        purchase = attrs.get('purchase_date') or (old.purchase_date if old else date.today())
+        expiry = attrs.get('expiry_date', old.expiry_date if old else None)
         if expiry and expiry < purchase:
             raise serializers.ValidationError({'expiry_date': 'La caducidad no puede ser anterior a la compra.'})
         return attrs
@@ -353,12 +376,60 @@ class DeviceTokenSerializer(serializers.ModelSerializer):
 
 # -- Entrenador ---------------------------------------------------------------
 
-class ClientSexSerializer(serializers.ModelSerializer):
-    """Lo único que el entrenador cambia de la ficha desde la app: el sexo (silueta)."""
+class TeamTrainerField(serializers.PrimaryKeyRelatedField):
+    """Alguien del equipo del centro de quien hace la petición."""
+
+    def get_queryset(self):
+        return team(self.context['request'].user.center_id).filter(is_active=True)
+
+
+class ClientEditSerializer(serializers.ModelSerializer):
+    """
+    Ficha de un cliente. Cualquiera del equipo corrige sus datos; el acceso (email),
+    la baja y el entrenador habitual, solo quien administra.
+    """
+
+    MANAGER_FIELDS = ('email', 'active', 'trainer')
+    USER_FIELDS = ('first_name', 'last_name', 'email', 'phone')
+
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, allow_blank=True)
+    email = serializers.EmailField(max_length=254)
+    phone = serializers.CharField(max_length=20, allow_blank=True)
+    trainer = TeamTrainerField(allow_null=True)
 
     class Meta:
         model = ClientProfile
-        fields = ('sex',)
+        fields = ('first_name', 'last_name', 'email', 'phone', 'sex', 'goal', 'profile_type', 'birth_date',
+                  'position', 'guardian_name', 'guardian_phone', 'active', 'trainer')
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exclude(pk=self.instance.user_id).exists():
+            raise serializers.ValidationError('Ya hay una cuenta con este email.')
+        return value
+
+    def validate(self, attrs):
+        if not self.context['request'].user.is_manager:
+            denied = [f for f in self.MANAGER_FIELDS if f in attrs]
+            if denied:
+                raise serializers.ValidationError({f: 'Solo lo cambia quien administra el centro.' for f in denied})
+        if attrs.get('profile_type', self.instance.profile_type) == ClientProfile.PROFILE_FUTBOLISTA:
+            current = lambda f: attrs.get(f, getattr(self.instance, f))  # noqa: E731
+            if not current('birth_date'):
+                raise serializers.ValidationError({'birth_date': 'Obligatoria para un futbolista.'})
+            if not (current('guardian_name') or '').strip():
+                raise serializers.ValidationError({'guardian_name': 'Indica el nombre del tutor (es menor).'})
+        return attrs
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        user_data = {f: validated_data.pop(f) for f in self.USER_FIELDS if f in validated_data}
+        if user_data:
+            for field, value in user_data.items():
+                setattr(instance.user, field, value.strip())
+            instance.user.save(update_fields=list(user_data))
+        return super().update(instance, validated_data)
 
 
 class ClientListItemSerializer(serializers.ModelSerializer):
@@ -372,7 +443,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
         model = ClientProfile
         fields = (
             'id', 'full_name', 'initials', 'profile_type', 'active',
-            'sessions_left', 'low_sessions_alert', 'access_pending',
+            'sessions_left', 'low_sessions_alert', 'access_pending', 'trainer',
         )
 
     def get_access_pending(self, obj):
@@ -391,6 +462,7 @@ class TrainerClientCreateSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     password = serializers.CharField(required=False, allow_blank=True, write_only=True, default='')
+    trainer = TeamTrainerField(required=False, allow_null=True, default=None)
     profile_type = serializers.ChoiceField(ClientProfile.PROFILE_CHOICES, default=ClientProfile.PROFILE_COMPLETO)
     sex = serializers.ChoiceField(ClientProfile.SEX_CHOICES, required=False, allow_blank=True, default='')
     goal = serializers.CharField(required=False, allow_blank=True, default='')
@@ -455,6 +527,7 @@ class TrainerClientCreateSerializer(serializers.Serializer):
         )
         return ClientProfile.objects.create(
             user=user,
+            trainer=validated_data['trainer'],
             profile_type=validated_data['profile_type'],
             sex=validated_data['sex'],
             goal=validated_data['goal'].strip(),
@@ -466,19 +539,83 @@ class TrainerClientCreateSerializer(serializers.Serializer):
 
 
 class MarkSessionSerializer(serializers.Serializer):
-    notes = serializers.CharField(required=False, allow_blank=True, default='')
+    notes = serializers.CharField(required=False, allow_blank=True, default='', max_length=255)
 
-    def save(self, **kwargs):
-        client = self.context['client']
-        bono = client.active_bono
-        if bono is None:
-            raise serializers.ValidationError('No hay ningún bono activo con sesiones disponibles.')
-        return Session.objects.create(
-            bono=bono,
-            date=timezone.now(),
-            session_type=bono.bono_type,
-            notes=self.validated_data.get('notes', ''),
-        )
+
+class GroupSessionSerializer(MarkSessionSerializer):
+    """Una sesión dada a varios clientes a la vez."""
+
+    clients = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=30)
+
+    def validate_clients(self, value):
+        ids = list(dict.fromkeys(value))
+        found = list(ClientProfile.objects.for_user(self.context['request'].user).select_related('user')
+                     .filter(pk__in=ids, active=True))
+        if len(found) != len(ids):
+            raise serializers.ValidationError('Algún cliente ya no está activo. Vuelve a elegirlos.')
+        return found
+
+
+class StrengthPREditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StrengthPR
+        fields = ('weight_kg', 'reps', 'date')
+
+    validate_date = staticmethod(_not_in_future)
+    validate_weight_kg = TrainerStrengthPRCreateSerializer.validate_weight_kg
+    validate_reps = TrainerStrengthPRCreateSerializer.validate_reps
+
+
+class EnduranceTestEditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EnduranceTest
+        fields = ('value', 'date')
+
+    validate_date = staticmethod(_not_in_future)
+    validate_value = TrainerEnduranceTestCreateSerializer.validate_value
+
+
+class PlanEditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Plan
+        fields = ('title', 'content', 'archived')
+
+    def validate(self, attrs):
+        plan = self.instance
+        if not (attrs.get('content', plan.content) or plan.pdf or plan.plan_products.exists()):
+            raise serializers.ValidationError('El plan no puede quedarse vacío: si ya no vale, archívalo o bórralo.')
+        return attrs
+
+
+class TeamMemberSerializer(serializers.ModelSerializer):
+    display_name = serializers.ReadOnlyField()
+    is_manager = serializers.ReadOnlyField()
+    clients_count = serializers.IntegerField(read_only=True, default=0)
+    sessions_month = serializers.IntegerField(read_only=True, default=0)
+    # Las cuentas de Trackaria no se gestionan desde el centro.
+    editable = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ('id', 'display_name', 'first_name', 'last_name', 'email', 'phone', 'is_active', 'is_manager',
+                  'clients_count', 'sessions_month', 'editable')
+
+    def get_editable(self, obj):
+        return not obj.is_superuser and obj.pk != self.context['request'].user.pk
+
+
+class TeamMemberCreateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    email = serializers.EmailField(max_length=254)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    is_center_admin = serializers.BooleanField(required=False, default=False)
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError('Ya hay una cuenta con este email.')
+        return value
 
 
 class TrainerPlanSerializer(serializers.ModelSerializer):

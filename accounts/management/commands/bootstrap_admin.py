@@ -32,7 +32,7 @@ class Command(BaseCommand):
                 'center': first_center(),
                 'first_name': 'Entrenador',
                 'is_staff': True,
-                'is_superuser': True,
+                'is_superuser': True, 'is_center_admin': True,
             },
         )
 

@@ -206,9 +206,10 @@ EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
 
 # Branding del producto (centralizado para reutilizar el repo en otros verticales)
 SITE_NAME = os.environ.get('SITE_NAME', 'TraCoach')
-# Enlace para descargar la app (App Store / TestFlight). Si está, se incluye en
-# el mensaje de invitación que el entrenador manda por WhatsApp.
-APP_DOWNLOAD_URL = os.environ.get('APP_DOWNLOAD_URL', '')
+# La app en cada tienda (o el enlace público de TestFlight). Las invitaciones llevan
+# a /app/, que las enseña; mientras no haya ninguna, esa página lo explica.
+APP_IOS_URL = os.environ.get('APP_IOS_URL', '')
+APP_ANDROID_URL = os.environ.get('APP_ANDROID_URL', '')
 SITE_TAGLINE = os.environ.get('SITE_TAGLINE', 'FSC Top Nutrition')
 APP_BUILD = os.environ.get('APP_BUILD', '')
 SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'info@fsctopnutrition.com')

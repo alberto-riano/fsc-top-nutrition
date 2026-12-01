@@ -2,7 +2,7 @@
 {% block title %}Panel · {{ SITE_NAME }}{% endblock %}
 {% block page_title %}Panel{% endblock %}
 {% block header_actions %}
-<a href="{% url 'clients:create' %}" class="btn-primary"><span class="hidden sm:inline">Nuevo cliente</span><span class="sm:hidden">+</span></a>
+{% if user.is_manager %}<a href="{% url 'clients:create' %}" class="btn-primary"><span class="hidden sm:inline">Nuevo cliente</span><span class="sm:hidden">+</span></a>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -82,7 +82,7 @@
             </a>
             {% empty %}
             <div class="card p-8 text-center col-span-full text-gray-500">
-                Aún no tienes clientes. <a href="{% url 'clients:create' %}" class="text-brand-600">Crea el primero</a>.
+                Aún no hay clientes.{% if user.is_manager %} <a href="{% url 'clients:create' %}" class="text-brand-600">Crea el primero</a>.{% endif %}
             </div>
             {% endfor %}
         </div>

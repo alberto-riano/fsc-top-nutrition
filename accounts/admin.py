@@ -27,13 +27,13 @@ class CustomUserAdmin(UserAdmin):
     fieldsets = (
         (None, {'fields': ('username', 'email', 'password')}),
         ('Datos personales', {'fields': ('first_name', 'last_name', 'phone', 'avatar')}),
-        ('Rol y permisos', {'fields': ('center', 'role', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
+        ('Rol y permisos', {'fields': ('center', 'role', 'is_center_admin', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
         ('Fechas', {'fields': ('last_login', 'date_joined')}),
     )
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('username', 'email', 'center', 'role', 'usable_password', 'password1', 'password2'),
+            'fields': ('username', 'email', 'center', 'role', 'is_center_admin', 'usable_password', 'password1', 'password2'),
         }),
     )
 

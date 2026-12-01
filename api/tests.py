@@ -14,7 +14,7 @@ User = get_user_model()
 
 class TrainerApiTests(TestCase):
     def setUp(self):
-        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
         client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.trainer = APIClient()
@@ -92,11 +92,11 @@ class TrainerApiTests(TestCase):
 
     def test_trainer_sets_client_sex(self):
         url = f'/api/v1/trainer/clients/{self.profile.pk}/'
-        res = self.trainer.patch(url, {'sex': 'mujer', 'goal': 'no se toca'}, format='json')
+        res = self.trainer.patch(url, {'sex': 'mujer', 'goal': 'Correr'}, format='json')
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.json()['sex'], 'mujer')
         self.profile.refresh_from_db()
-        self.assertEqual(self.profile.goal, '')
+        self.assertEqual(self.profile.goal, 'Correr')
         self.assertEqual(self.client_api.get('/api/v1/me/profile/').json()['sex'], 'mujer')
         self.assertEqual(self.trainer.patch(url, {'sex': 'otro'}, format='json').status_code, 400)
 
@@ -111,7 +111,7 @@ class TrainerManagementTests(TestCase):
     """Bonos, marcas y altas de clientes desde la app del entrenador."""
 
     def setUp(self):
-        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
         client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente', first_name='Ana', phone='600111222')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.api = APIClient()
@@ -252,7 +252,7 @@ class AccountDeletionTests(TestCase):
     def setUp(self):
         from django.core.cache import cache
         cache.clear()  # el throttle de auth no debe arrastrarse entre tests
-        self.trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin')
+        self.trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
         self.user = User.objects.create_user(center=make_center(), username='c', email='ana', password='secreta-123', role='cliente', first_name='Ana', last_name='López')
         self.profile = ClientProfile.objects.create(user=self.user, profile_type='completo')
         self.api = APIClient()
@@ -315,12 +315,12 @@ class AccountDeletionTests(TestCase):
         api.force_authenticate(self.trainer)
         res = api.get('/api/v1/me/delete/')
         self.assertFalse(res.json()['can_delete'])
-        self.assertIn('único entrenador', res.json()['reason'])
+        self.assertIn('única persona que administra', res.json()['reason'])
         res = api.post('/api/v1/me/delete/', {'password': 'x'}, format='json')
         self.assertEqual(res.status_code, 400)
         self.assertTrue(User.objects.filter(pk=self.trainer.pk).exists())
 
-        User.objects.create_user(center=make_center(), username='t2', email='t2@demo.com', password='x', role='admin')
+        User.objects.create_user(center=make_center(), username='t2', email='t2@demo.com', password='x', role='admin', is_center_admin=True)
         res = api.post('/api/v1/me/delete/', {'password': 'x'}, format='json')
         self.assertEqual(res.status_code, 204)
         self.assertFalse(User.objects.filter(pk=self.trainer.pk).exists())

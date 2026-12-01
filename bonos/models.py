@@ -1,6 +1,7 @@
 import uuid
 from datetime import date
 
+from django.conf import settings
 from django.db import models
 
 from centers.scoping import center_scoped
@@ -103,6 +104,16 @@ class Session(models.Model):
     session_type = models.CharField(
         'Tipo de sesión', max_length=20, choices=SESSION_TYPE_CHOICES, default='individual')
     notes = models.TextField('Notas del entrenador', blank=True)
+    # Quién la dio. Las de un mismo grupo comparten `group`.
+    trainer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name='sessions_given',
+        null=True,
+        blank=True,
+        verbose_name='Entrenador',
+    )
+    group = models.UUIDField('Grupo', null=True, blank=True, db_index=True)
 
     created_at = models.DateTimeField('Registrada', auto_now_add=True)
 

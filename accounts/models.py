@@ -38,6 +38,9 @@ class User(AbstractUser):
         verbose_name='Centro',
     )
 
+    # Lleva el centro además de entrenar: equipo, altas, bonos y personalización.
+    is_center_admin = models.BooleanField('Administra el centro', default=False)
+
     phone = models.CharField('Teléfono', max_length=20, blank=True)
     avatar = models.ImageField('Foto', upload_to='avatars/', blank=True)
 
@@ -66,6 +69,11 @@ class User(AbstractUser):
     def is_trainer(self):
         """Entrenador de su centro. La plataforma (sin centro) no es entrenador."""
         return self.center_id is not None and (self.role == 'admin' or self.is_superuser)
+
+    @property
+    def is_manager(self):
+        """Administra su centro. Un superusuario de un centro también."""
+        return self.is_trainer and (self.is_center_admin or self.is_superuser)
 
     @property
     def is_platform(self):

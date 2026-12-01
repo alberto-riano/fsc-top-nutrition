@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from clients.models import ClientProfile
 
@@ -24,6 +24,24 @@ class IsTrainer(BasePermission):
 
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.is_trainer)
+
+
+class IsManager(BasePermission):
+    """Solo quien administra el centro: equipo, altas y bonos."""
+
+    message = 'Solo puede hacerlo quien administra el centro.'
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.is_manager)
+
+
+class ManagerWrites(IsManager):
+    """Los entrenadores miran; quien administra, además cambia."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return bool(request.user and request.user.is_authenticated and request.user.is_trainer)
+        return super().has_permission(request, view)
 
 
 class TrainerClientMixin:

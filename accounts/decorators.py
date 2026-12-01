@@ -18,6 +18,17 @@ def trainer_required(view_func):
     return wrapped
 
 
+def manager_required(view_func):
+    """Solo quien administra su centro (equipo, altas, bonos, personalización)."""
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_manager:
+            return view_func(request, *args, **kwargs)
+        raise PermissionDenied
+
+    return wrapped
+
+
 def platform_required(view_func):
     """Solo la plataforma (Trackaria): ve y gestiona todos los centros."""
     @login_required

@@ -40,6 +40,16 @@ class ClientProfile(models.Model):
     profile_type = models.CharField(
         'Tipo de perfil', max_length=20, choices=PROFILE_CHOICES, default=PROFILE_COMPLETO)
 
+    # Su entrenador habitual. No limita: cualquiera del centro puede atenderle.
+    trainer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name='clients',
+        null=True,
+        blank=True,
+        verbose_name='Entrenador',
+    )
+
     # Solo para dibujar la silueta del mapa corporal; vacío = silueta neutra.
     sex = models.CharField('Sexo', max_length=10, choices=SEX_CHOICES, blank=True)
     start_date = models.DateField('Fecha de alta', default=date.today)

@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
+from centers.services import team
+
 from .models import ClientProfile, PlayerQuestionnaire
 
 User = get_user_model()
@@ -33,7 +35,7 @@ class ClientForm(forms.ModelForm):
     class Meta:
         model = ClientProfile
         fields = [
-            'profile_type', 'sex', 'start_date', 'goal', 'active',
+            'profile_type', 'sex', 'start_date', 'goal', 'active', 'trainer',
             'birth_date', 'position', 'guardian_name', 'guardian_phone',
             'internal_notes',
         ]
@@ -44,8 +46,14 @@ class ClientForm(forms.ModelForm):
             'internal_notes': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, **kwargs):
+    # Lo que solo cambia quien administra el centro: el acceso, la baja y el entrenador.
+    MANAGER_FIELDS = ('email', 'active', 'trainer', 'initial_password')
+
+    def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['trainer'].queryset = team(user.center_id).filter(is_active=True)
+        self.fields['trainer'].label_from_instance = lambda u: u.display_name
+        self.fields['trainer'].empty_label = 'Sin asignar'
         # Prefill de los datos del usuario en edición. Ojo: el pk (UUID) se genera
         # con default, así que un objeto sin guardar ya tiene pk; el criterio de
         # "estamos editando" es que la instancia no esté en estado de alta.
@@ -64,6 +72,9 @@ class ClientForm(forms.ModelForm):
             self.fields['phone'].initial = u.phone
             # En edición no forzamos cambiar la contraseña.
             self.fields['initial_password'].label = 'Restablecer contraseña'
+        if not user.is_manager:
+            for name in self.MANAGER_FIELDS:
+                del self.fields[name]
         for name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs['class'] = CHECKBOX

@@ -76,7 +76,7 @@ class Command(BaseCommand):
         admin, created = User.objects.get_or_create(
             email='admin@tracoach.local',
             defaults={'username': 'admin@tracoach.local', 'role': 'admin',
-                      'first_name': 'Entrenador', 'center': first_center(), 'is_staff': True, 'is_superuser': True})
+                      'first_name': 'Entrenador', 'center': first_center(), 'is_staff': True, 'is_superuser': True, 'is_center_admin': True})
         if created:
             admin.set_password('admin')
             admin.save()
@@ -87,7 +87,7 @@ class Command(BaseCommand):
         admin, created = User.objects.get_or_create(
             email='admin',
             defaults={'username': 'admin-quick', 'role': 'admin',
-                      'first_name': 'Admin', 'center': first_center(), 'is_staff': True, 'is_superuser': True})
+                      'first_name': 'Admin', 'center': first_center(), 'is_staff': True, 'is_superuser': True, 'is_center_admin': True})
         if created:
             admin.set_password('admin')
             admin.save()

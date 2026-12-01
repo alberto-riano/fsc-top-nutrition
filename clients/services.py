@@ -26,7 +26,12 @@ def invite_expiry_days():
     return max(1, round(settings.PASSWORD_RESET_TIMEOUT / 86400))
 
 
-def invite_message(user, invite_url):
+def app_url(request):
+    """Dónde descargar la app; la misma dirección siempre."""
+    return request.build_absolute_uri(reverse('app_download'))
+
+
+def invite_message(user, invite_url, download_url):
     """
     El mensaje que el entrenador manda al cliente: qué es, el enlace para poner
     su contraseña y el usuario con el que entrará en la app. Con pasos
@@ -34,9 +39,7 @@ def invite_message(user, invite_url):
     """
     centre = user.center.name if user.center else settings.SITE_NAME
     name = (user.first_name or '').strip()
-    steps = []
-    if settings.APP_DOWNLOAD_URL:
-        steps.append(f'Descarga la app:\n{settings.APP_DOWNLOAD_URL}')
+    steps = [f'Descarga la app:\n{download_url}']
     steps.append(f'Activa tu cuenta y elige tu contraseña:\n{invite_url}')
     steps.append(f'Entra en la app con tu {"email" if user.has_email else "usuario"}: {user.email}')
     numbered = '\n\n'.join(f'{i}. {step}' for i, step in enumerate(steps, start=1))
@@ -60,22 +63,22 @@ def whatsapp_number(phone):
     return digits
 
 
-def whatsapp_invite_url(user, invite_url):
+def whatsapp_invite_url(user, invite_url, download_url):
     """
     Enlace wa.me para compartir la invitación por WhatsApp con el mensaje y
     (si hay teléfono guardado) el destinatario ya rellenados.
     """
-    message = invite_message(user, invite_url)
+    message = invite_message(user, invite_url, download_url)
     return f'https://wa.me/{whatsapp_number(user.phone)}?text={quote(message)}'
 
 
 def build_invite(request, user):
     """Todo lo que la app necesita para enviar la invitación."""
-    url = invitation_url(request, user)
+    url, download = invitation_url(request, user), app_url(request)
     return {
         'url': url,
-        'message': invite_message(user, url),
-        'whatsapp_url': whatsapp_invite_url(user, url),
+        'message': invite_message(user, url, download),
+        'whatsapp_url': whatsapp_invite_url(user, url, download),
         'username': user.email,
         'phone': user.phone,
         'expires_in_days': invite_expiry_days(),

@@ -28,9 +28,10 @@ def other_trainers(user):
     )
 
 
-def is_last_trainer(user):
-    """Si es el único entrenador, borrarlo dejaría el centro sin nadie que lo gestione."""
-    return user.is_trainer and not other_trainers(user).exists()
+def is_last_manager(user):
+    """Si es el único que administra, sin él nadie podría gestionar el centro."""
+    return user.is_manager and not other_trainers(user).filter(
+        Q(is_center_admin=True) | Q(is_superuser=True)).exists()
 
 
 def delete_account(user):

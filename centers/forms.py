@@ -19,7 +19,7 @@ class StyledMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            if not isinstance(field.widget, forms.HiddenInput):
+            if not isinstance(field.widget, (forms.HiddenInput, forms.CheckboxInput)):
                 field.widget.attrs['class'] = (field.widget.attrs.get('class', '') + ' input').strip()
 
 
@@ -35,6 +35,13 @@ class TrainerForm(StyledMixin, forms.Form):
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('Ya hay una cuenta con este email.')
         return email
+
+
+class TeamMemberForm(TrainerForm):
+    is_center_admin = forms.BooleanField(
+        label='También administra el centro', required=False,
+        help_text='Equipo, altas y bajas, bonos y personalización.',
+        widget=forms.CheckboxInput)
 
 
 class CenterCreateForm(TrainerForm):

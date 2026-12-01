@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Invitación · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}Invitación de {{ member.display_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl space-y-4" x-data="{ copied: false }">
+    <p class="text-sm text-gray-500">Con este enlace elige su contraseña. Mándaselo solo a esa persona.</p>
+    <pre class="card whitespace-pre-wrap break-words p-5 font-sans text-sm leading-relaxed text-gray-700" x-ref="message">{{ invite.message }}</pre>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ invite.whatsapp_url }}" target="_blank" rel="noopener" class="btn-primary">Enviar por WhatsApp</a>
+        <button type="button" class="btn-secondary" @click="navigator.clipboard.writeText($refs.message.textContent).then(() => { copied = true; setTimeout(() => copied = false, 2000) })" x-text="copied ? 'Copiado' : 'Copiar mensaje'">Copiar mensaje</button>
+        <a href="{% url 'center:team' %}" class="btn-ghost">Volver al equipo</a>
+    </div>
+</div>
+{% endblock %}

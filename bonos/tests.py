@@ -64,7 +64,7 @@ class BonoStatusTests(TestCase):
 
 class MarkSessionTodayViewTests(TestCase):
     def setUp(self):
-        self.trainer = User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin')
+        self.trainer = User.objects.create_user(center=make_center(), username='t@demo.com', email='t@demo.com', password='x', role='admin', is_center_admin=True)
         self.profile = make_client_profile('client2@demo.com')
 
     def test_mark_today_creates_session(self):

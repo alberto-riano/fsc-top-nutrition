@@ -1,4 +1,4 @@
-{% extends "platform/base.html" %}
+{% extends layout %}
 {% load static %}
 {% block title %}Personalizar {{ center.name }}{% endblock %}
 {% block mobile_title %}Personalizar{% endblock %}
@@ -7,7 +7,7 @@
 {% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Cómo se ve {{ SITE_NAME }} para los clientes y entrenadores de este centro.</p>{% endblock %}
 {% block content %}
 {{ theme|json_script:"theme" }}
-<form method="post" enctype="multipart/form-data" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" x-data="customizer('{% url 'platform:theme' %}')" x-init="load()">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" x-data="customizer('{{ theme_url }}')" x-init="load()">{% csrf_token %}
     <div class="space-y-6">
         {% if form.errors %}<p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">No se ha guardado: revisa los campos marcados.</p>{% endif %}
 
@@ -76,7 +76,7 @@
                 {% endfor %}
             </div>
         </section>
-        <div class="flex justify-end gap-2"><a href="{% url 'platform:center' center.pk %}" class="btn-ghost">Cancelar</a><button class="btn-primary">Guardar</button></div>
+        <div class="flex justify-end gap-2"><a href="{{ back_url }}" class="btn-ghost">Cancelar</a><button class="btn-primary">Guardar</button></div>
     </div>
 
     <aside class="lg:sticky lg:top-8 lg:self-start" aria-label="Vista previa">

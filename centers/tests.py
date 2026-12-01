@@ -48,7 +48,7 @@ class World:
 
     def __init__(self, slug):
         self.center = make_center(slug, f'Centro {slug}')
-        self.trainer = self.user(f'trainer-{slug}', 'admin')
+        self.trainer = self.user(f'trainer-{slug}', 'admin', is_center_admin=True)
         self.client_user = self.user(f'client-{slug}', 'cliente', first_name=f'Cliente{slug}', avatar=png())
         self.profile = ClientProfile.objects.create(user=self.client_user, profile_type='completo')
         self.exercise = Exercise.objects.create(name='Propio', center=self.center)
@@ -337,7 +337,7 @@ class PanelTests(CenterTestCase):
 
     def test_nobody_else_gets_in(self):
         User.objects.filter(pk=self.b.trainer.pk).update(is_superuser=True, is_staff=True)
-        pages = [reverse('platform:centers'), reverse('platform:center_create'), reverse('platform:theme'), self.url,
+        pages = [reverse('platform:centers'), reverse('platform:center_create'), self.url,
                  reverse('platform:center', args=[self.a.center.pk]),
                  reverse('platform:trainer_create', args=[self.a.center.pk]),
                  reverse('platform:trainer_invite', args=[self.a.trainer.pk]),
@@ -437,6 +437,176 @@ class PanelTests(CenterTestCase):
             for tone in app.values():
                 self.assertGreaterEqual(contrast(tone['brand'], tone['onBrand']), 4.5, color)
                 self.assertGreaterEqual(contrast(tone['brand'], tone['brandSoft']), 4.5, color)
+
+
+class RoleTests(CenterTestCase):
+    """Entrenador, quien administra el centro y lo que puede cada uno."""
+
+    def setUp(self):
+        super().setUp()
+        self.coach = self.a.user('coach-a', 'admin', first_name='Marta')
+        self.api = self.a.api(self.coach)
+        self.admin = self.a.api()
+        self.base = f'/api/v1/trainer/clients/{self.a.profile.pk}/'
+
+    def test_what_a_trainer_cannot_do(self):
+        calls = [
+            ('post', '/api/v1/trainer/clients/', {'first_name': 'X', 'email': 'x@x.com'}),
+            ('post', f'{self.base}bonos/', {'sessions_total': 5}),
+            ('patch', f'/api/v1/trainer/bonos/{self.a.bono.pk}/', {'sessions_total': 50}),
+            ('delete', f'/api/v1/trainer/bonos/{self.a.bono.pk}/', None),
+            ('get', '/api/v1/trainer/center/', None),
+            ('post', '/api/v1/trainer/team/', {'first_name': 'X', 'email': 'y@x.com'}),
+            ('patch', f'/api/v1/trainer/team/{self.coach.pk}/', {'is_center_admin': True}),
+            ('delete', f'/api/v1/trainer/team/{self.a.trainer.pk}/', None),
+        ]
+        for method, url, data in calls:
+            res = getattr(self.api, method)(url, data, format='json')
+            self.assertEqual(res.status_code, 403, f'{method} {url}')
+        for field, value in (('email', 'otro@x.com'), ('active', False), ('trainer', str(self.coach.pk))):
+            res = self.api.patch(self.base, {field: value}, format='json')
+            self.assertEqual((res.status_code, list(res.json())), (400, [field]))
+        self.client.force_login(self.coach)
+        for name, args in (('clients:create', []), ('bonos:create', [self.a.profile.pk]),
+                           ('bonos:edit', [self.a.bono.pk]), ('bonos:delete', [self.a.bono.pk]),
+                           ('center:team', []), ('center:customize', []), ('center:team_add', []),
+                           ('center:team_revoke', [self.a.trainer.pk])):
+            self.assertEqual(self.client.post(reverse(name, args=args)).status_code, 403, name)
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403, name)
+        # La ficha web tampoco le deja colar lo que no ve en el formulario.
+        self.client.post(reverse('clients:edit', args=[self.a.profile.pk]), {
+            'first_name': 'Nuevo', 'profile_type': 'completo', 'start_date': '2026-01-01',
+            'email': 'hack@x.com', 'initial_password': 'Secreta-123-x'})
+        user = User.objects.get(pk=self.a.client_user.pk)
+        self.assertEqual((user.first_name, user.email), ('Nuevo', 'client-a'))
+        self.assertTrue(user.check_password('x'))
+        self.assertTrue(ClientProfile.objects.get(pk=self.a.profile.pk).active)
+
+    def test_prices_are_only_for_who_manages(self):
+        self.a.bono.price = 300
+        self.a.bono.save()
+        self.assertIsNone(self.api.get(f'{self.base}bonos/').json()[0]['price'])
+        self.assertEqual(self.admin.get(f'{self.base}bonos/').json()[0]['price'], '300.00')
+
+    def test_what_a_trainer_can_do(self):
+        res = self.api.patch(self.base, {'phone': '600', 'goal': 'Correr', 'last_name': 'López', 'sex': 'mujer'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual((res.json()['phone'], res.json()['goal'], res.json()['last_name']), ('600', 'Correr', 'López'))
+        for path, data, obj, field in (
+                ('sessions', {'notes': 'ok'}, self.a.session, 'notes'),
+                ('metrics/body', {'weight_kg': '71.5'}, self.a.body, 'weight_kg'),
+                ('metrics/circumference', {'waist_cm': '79'}, self.a.circumference, 'waist_cm'),
+                ('metrics/strength', {'weight_kg': '55'}, self.a.pr, 'weight_kg'),
+                ('metrics/endurance', {'value': '12'}, self.a.test, 'value'),
+                ('plans', {'title': 'Otro'}, self.a.plan, 'title')):
+            url = f'/api/v1/trainer/{path}/{obj.pk}/'
+            res = self.api.patch(url, data, format='json')
+            self.assertEqual(res.status_code, 200, f'{path} {res.content}')
+            obj.refresh_from_db()
+            self.assertEqual(str(getattr(obj, field)).rstrip('0').rstrip('.'), str(data[field]).rstrip('0').rstrip('.'))
+            self.assertEqual(self.api.delete(url).status_code, 204, path)
+            self.assertFalse(type(obj).objects.filter(pk=obj.pk).exists())
+        self.assertEqual(self.a.profile.sessions_left, 10)
+
+    def test_bad_corrections_are_rejected(self):
+        for path, data, obj in (('metrics/body', {'weight_kg': '-1'}, self.a.body),
+                                ('metrics/strength', {'date': '2999-01-01'}, self.a.pr),
+                                ('sessions', {'date': '2999-01-01T10:00'}, self.a.session),
+                                ('metrics/circumference', {'waist_cm': None}, self.a.circumference)):
+            self.assertEqual(self.api.patch(f'/api/v1/trainer/{path}/{obj.pk}/', data, format='json').status_code, 400, path)
+        bono = f'/api/v1/trainer/bonos/{self.a.bono.pk}/'
+        self.assertEqual(self.admin.delete(bono).status_code, 400)  # tiene sesiones
+        Session.objects.create(bono=self.a.bono, date=timezone.now())
+        self.assertEqual(self.admin.patch(bono, {'sessions_total': 1}, format='json').status_code, 400)
+        self.assertEqual(self.admin.patch(bono, {'archived': True}, format='json').json()['status'], 'archivado')
+
+    def test_group_session_is_all_or_nothing_and_can_be_undone(self):
+        other = ClientProfile.objects.create(user=self.a.user('c2', 'cliente', first_name='Leo'), profile_type='completo')
+        both = {'clients': [str(self.a.profile.pk), str(other.pk)], 'notes': 'Pierna'}
+        res = self.api.post('/api/v1/trainer/sessions/', both, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('Leo', res.json()[0])
+        self.assertEqual(self.a.profile.sessions_left, 9)
+        Bono.objects.create(client=other, sessions_total=3)
+        res = self.api.post('/api/v1/trainer/sessions/', both, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        ids = res.json()['sessions']
+        made = Session.objects.filter(pk__in=ids)
+        self.assertEqual({s.trainer for s in made}, {self.coach})
+        self.assertEqual(len({s.group for s in made}), 1)
+        self.assertEqual((self.a.profile.sessions_left, other.sessions_left), (8, 2))
+        today = self.api.get('/api/v1/trainer/today/').json()
+        self.assertEqual({s['trainer_name'] for s in today['sessions'] if s['id'] in ids}, {'Marta'})
+        # Otro centro no puede ni marcar a estos clientes ni deshacer.
+        stranger = self.b.api()
+        self.assertEqual(stranger.post('/api/v1/trainer/sessions/', both, format='json').status_code, 400)
+        stranger.post('/api/v1/trainer/sessions/undo/', {'sessions': ids}, format='json')
+        self.assertEqual(Session.objects.filter(pk__in=ids).count(), 2)
+        self.api.post('/api/v1/trainer/sessions/undo/', {'sessions': ids}, format='json')
+        self.assertEqual((self.a.profile.sessions_left, other.sessions_left), (9, 3))
+        for bad in ([], ['x'], 'x', None):
+            self.assertEqual(self.api.post('/api/v1/trainer/sessions/undo/', {'sessions': bad}, format='json').status_code, 400)
+
+    def test_single_session_keeps_who_gave_it(self):
+        res = self.api.post(f'{self.base}sessions/mark/', {}, format='json')
+        session = Session.objects.get(pk=res.json()['session'])
+        self.assertEqual((session.trainer, session.group), (self.coach, None))
+
+    def test_team_from_the_app(self):
+        res = self.admin.post('/api/v1/trainer/team/', {
+            'first_name': 'Nico', 'email': 'Nico@x.com', 'phone': '600111222'}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        nico = User.objects.get(email='nico@x.com')
+        self.assertEqual((nico.center, nico.is_manager), (self.a.center, False))
+        self.assertIn('/app/', res.json()['invite']['message'])
+        url = f'/api/v1/trainer/team/{nico.pk}/'
+        self.assertTrue(self.admin.patch(url, {'is_center_admin': True}, format='json').json()['is_manager'])
+        self.admin.patch(self.base, {'trainer': str(self.coach.pk)}, format='json')
+        self.assertEqual(self.admin.get(self.base).json()['trainer_name'], 'Marta')
+        self.assertEqual(self.admin.delete(f'/api/v1/trainer/team/{self.coach.pk}/').status_code, 204)
+        self.coach.refresh_from_db()
+        self.assertFalse(self.coach.is_active)
+        self.assertIsNone(ClientProfile.objects.get(pk=self.a.profile.pk).trainer)
+        # Ni uno mismo, ni Trackaria, ni otro centro.
+        root = self.a.user('soporte', 'admin', is_superuser=True)
+        for who in (self.a.trainer, root):
+            self.assertEqual(self.admin.delete(f'/api/v1/trainer/team/{who.pk}/').status_code, 400)
+        self.assertEqual(self.admin.delete(f'/api/v1/trainer/team/{self.b.trainer.pk}/').status_code, 404)
+        res = self.admin.patch(self.base, {'trainer': str(self.b.trainer.pk)}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_team_and_branding_from_the_web(self):
+        self.client.force_login(self.a.trainer)
+        self.assertContains(self.client.get(reverse('center:team')), 'Marta')
+        res = self.client.post(reverse('center:team_add'), {'first_name': 'Nico', 'email': 'n@x.com'}, follow=True)
+        self.assertContains(res, 'Invitación de Nico')
+        self.client.post(reverse('center:team_admin', args=[self.coach.pk]), {'admin': '1'})
+        self.coach.refresh_from_db()
+        self.assertTrue(self.coach.is_manager)
+        self.assertEqual(self.client.post(reverse('center:team_revoke', args=[self.b.trainer.pk])).status_code, 404)
+        self.assertContains(self.client.get(reverse('center:customize')), 'Vista previa')
+        self.client.post(reverse('center:customize'), {'name': 'Centro nuevo', 'brand_color': '#e11d48'})
+        self.a.center.refresh_from_db()
+        self.assertEqual((self.a.center.name, self.a.center.brand_color), ('Centro nuevo', '#e11d48'))
+
+    def test_summary_counts_the_month(self):
+        Bono.objects.create(client=self.a.profile, sessions_total=5, price=100)
+        data = self.admin.get('/api/v1/trainer/center/').json()
+        self.assertEqual((data['active_clients'], data['bonos_month'], float(data['income_month'])), (1, 2, 100.0))
+
+    def test_today_points_out_who_needs_attention(self):
+        Session.objects.filter(pk=self.a.session.pk).update(date=timezone.now() - timedelta(days=30))
+        self.a.bono.sessions_total = 2
+        self.a.bono.save()
+        data = self.api.get('/api/v1/trainer/today/').json()
+        self.assertEqual([r['sessions_left'] for r in data['renew']], [1])
+        self.assertEqual([r['days'] for r in data['idle']], [30])
+        self.assertEqual(data['sessions'], [])
+
+    def test_app_page_shows_the_stores(self):
+        self.assertContains(self.client.get('/app/'), 'muy pronto')
+        with override_settings(APP_IOS_URL='https://apps.apple.com/app/id1'):
+            self.assertContains(self.client.get('/app/'), 'https://apps.apple.com/app/id1')
 
 
 class OpenStatusTests(SimpleTestCase):

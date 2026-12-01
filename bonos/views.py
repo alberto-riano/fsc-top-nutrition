@@ -3,10 +3,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import trainer_required
+from accounts.decorators import manager_required, trainer_required
 from clients.models import ClientProfile
 from .forms import BonoForm, SessionForm
 from .models import Bono, Session
+from .services import NoSessionsLeft, register_sessions
 
 
 def _detail(client_pk, tab='bonos'):
@@ -18,7 +19,7 @@ def _detail_url(client_pk):
     return reverse('clients:detail', kwargs={'pk': client_pk})
 
 
-@trainer_required
+@manager_required
 def bono_create(request, client_pk):
     client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
@@ -34,7 +35,7 @@ def bono_create(request, client_pk):
     return render(request, 'bonos/form.html', {'form': form, 'client': client, 'is_create': True})
 
 
-@trainer_required
+@manager_required
 def bono_edit(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user).select_related('client'), pk=pk)
     if request.method == 'POST':
@@ -48,7 +49,7 @@ def bono_edit(request, pk):
     return render(request, 'bonos/form.html', {'form': form, 'client': bono.client, 'is_create': False})
 
 
-@trainer_required
+@manager_required
 @require_POST
 def bono_archive(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)
@@ -58,7 +59,7 @@ def bono_archive(request, pk):
     return _detail(bono.client_id)
 
 
-@trainer_required
+@manager_required
 @require_POST
 def bono_delete(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)
@@ -73,17 +74,12 @@ def bono_delete(request, pk):
 def mark_session_today(request, client_pk):
     """Registra una sesión de hoy en el bono activo (2 clics desde la ficha)."""
     client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
-    bono = client.active_bono
-    if bono is None:
+    try:
+        register_sessions(request.user, [client], notes=request.POST.get('notes', ''))
+    except NoSessionsLeft:
         messages.error(request, 'No hay ningún bono activo con sesiones disponibles.')
         return _detail(client_pk)
-    Session.objects.create(
-        bono=bono,
-        date=timezone.now(),
-        session_type=bono.bono_type,
-        notes=request.POST.get('notes', ''),
-    )
-    left = bono.sessions_left
+    left = client.sessions_left
     if left == 0:
         messages.warning(request, 'Sesión registrada. El bono queda agotado.')
     else:
@@ -102,6 +98,7 @@ def session_create(request, client_pk):
             if session.bono.client_id != client.pk:
                 messages.error(request, 'Ese bono no pertenece a este cliente.')
                 return _detail(client_pk)
+            session.trainer = request.user
             session.save()
             messages.success(request, 'Sesión registrada.')
             return _detail(client_pk)
