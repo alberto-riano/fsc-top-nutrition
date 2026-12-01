@@ -79,3 +79,17 @@ class MarkSessionTodayViewTests(TestCase):
         resp = self.client.post(reverse('bonos:mark_today', args=[self.profile.pk]))
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(Session.objects.count(), 0)
+
+
+class SessionsLeftSummaryTests(TestCase):
+    def test_client_sees_the_total_of_all_their_bonos(self):
+        profile = make_client_profile('client3@demo.com')
+        first = Bono.objects.create(client=profile, sessions_total=10, purchase_date=date(2026, 1, 1))
+        Session.objects.create(bono=first, date=timezone.now())
+        self.client.force_login(profile.user)
+        self.assertContains(self.client.get(reverse('dashboard:home')), '1 de 10 usadas')
+        Bono.objects.create(client=profile, sessions_total=7, purchase_date=date(2026, 2, 1))
+        for page in ('dashboard:home', 'dashboard:my_bonos'):
+            html = self.client.get(reverse(page))
+            self.assertContains(html, 'Te quedan 16')
+            self.assertContains(html, '9 de tu bono actual y 7 del siguiente')

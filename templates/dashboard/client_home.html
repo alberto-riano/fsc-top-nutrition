@@ -12,19 +12,18 @@
                 <div class="relative h-28 w-28 flex-shrink-0 sm:h-32 sm:w-32">
                     <svg viewBox="0 0 36 36" class="h-full w-full -rotate-90" aria-hidden="true">
                         <circle cx="18" cy="18" r="15.9155" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3.2"></circle>
-                        <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: {% if client.low_sessions_alert %}#fbbf24{% else %}rgb(var(--brand-300)){% endif %}" stroke-width="3.2" stroke-dasharray="{% widthratio active_bono.sessions_left active_bono.sessions_total 100 %} 100" stroke-linecap="round"></circle>
+                        <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: {% if client.low_sessions_alert %}#fbbf24{% else %}rgb(var(--brand-300)){% endif %}" stroke-width="3.2" stroke-dasharray="{% widthratio client.sessions_left client.usable_total 100 %} 100" stroke-linecap="round"></circle>
                     </svg>
                     <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <span class="text-3xl font-extrabold leading-none">{{ active_bono.sessions_left }}</span>
-                        <span class="mt-1 text-xs text-white/70">{% if active_bono.sessions_left == 1 %}sesión{% else %}sesiones{% endif %}</span>
+                        <span class="text-3xl font-extrabold leading-none">{{ client.sessions_left }}</span>
+                        <span class="mt-1 text-xs text-white/70">{% if client.sessions_left == 1 %}sesión{% else %}sesiones{% endif %}</span>
                     </div>
                 </div>
                 <div class="min-w-0">
                     <p class="text-xs font-bold uppercase tracking-wide text-brand-300">Tu bono</p>
-                    <p class="mt-1 text-xl font-extrabold sm:text-2xl">Te queda{{ active_bono.sessions_left|pluralize:"n" }} {{ active_bono.sessions_left }} sesi{{ active_bono.sessions_left|pluralize:"ón,ones" }}</p>
-                    <p class="mt-1 text-sm text-white/70">{{ active_bono.get_bono_type_display }} · {{ active_bono.sessions_used }} de {{ active_bono.sessions_total }} usadas</p>
-                    {% if active_bono.expiry_date %}<p class="mt-0.5 text-sm text-white/70">Caduca el {{ active_bono.expiry_date|date:"j \d\e F" }}</p>{% endif %}
-                    {% if client.queued_sessions %}<p class="mt-2 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-brand-300">+{{ client.queued_sessions }} en tu próximo bono</p>{% endif %}
+                    <p class="mt-1 text-xl font-extrabold sm:text-2xl">Te queda{{ client.sessions_left|pluralize:"n" }} {{ client.sessions_left }} sesi{{ client.sessions_left|pluralize:"ón,ones" }}</p>
+                    <p class="mt-1 text-sm text-white/70">{% if client.queued_sessions %}{{ active_bono.sessions_left }} de tu bono actual y {{ client.queued_sessions }} {% if client.usable_bonos|length > 2 %}de los siguientes{% else %}del siguiente{% endif %}{% else %}{{ active_bono.sessions_used }} de {{ active_bono.sessions_total }} usadas{% endif %}</p>
+                    {% if active_bono.expiry_date %}<p class="mt-0.5 text-sm text-white/70">{% if client.queued_sessions %}{{ active_bono.sessions_left }} caduca{{ active_bono.sessions_left|pluralize:'n' }}{% else %}Caduca{% endif %} el {{ active_bono.expiry_date|date:"j \d\e F" }}</p>{% endif %}
                 </div>
             </div>
             {% else %}
@@ -46,7 +45,7 @@
 
         <dl class="grid grid-cols-3 gap-3">
             <div class="card p-4"><dt class="text-xs font-medium text-gray-500">Este mes</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ sessions_month }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{% if sessions_month == 1 %}sesión{% else %}sesiones{% endif %}</span></dd></div>
-            <div class="card p-4"><dt class="text-xs font-medium text-gray-500">En total</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ sessions_total }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{% if sessions_total == 1 %}sesión{% else %}sesiones{% endif %}</span></dd></div>
+            <div class="card p-4"><dt class="text-xs font-medium text-gray-500">Hechas</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ sessions_total }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{% if sessions_total == 1 %}sesión{% else %}sesiones{% endif %}</span></dd></div>
             <div class="card p-4"><dt class="text-xs font-medium text-gray-500">Entrenando</dt><dd class="mt-1 text-2xl font-extrabold text-gray-900">{{ tenure.value }}<span class="block text-xs font-medium text-gray-500 sm:ml-1 sm:inline">{{ tenure.unit }}</span></dd></div>
         </dl>
 

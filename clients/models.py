@@ -146,6 +146,11 @@ class ClientProfile(models.Model):
         return sum(b.sessions_left for b in self.usable_bonos)
 
     @property
+    def usable_total(self):
+        """De cuántas sesiones son, en total, los bonos que le quedan por gastar."""
+        return sum(b.sessions_total for b in self.usable_bonos)
+
+    @property
     def queued_sessions(self):
         """Sesiones de los bonos que esperan a que se agote el activo."""
         bonos = self.usable_bonos

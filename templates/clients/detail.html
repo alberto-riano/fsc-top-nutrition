@@ -40,7 +40,7 @@
         </div>
         {% if active_bono %}
         <div class="text-center px-4">
-            <p class="text-3xl font-extrabold {% if client.low_sessions_alert %}text-amber-600{% else %}text-brand-600{% endif %}">{{ active_bono.sessions_left }}</p>
+            <p class="text-3xl font-extrabold {% if client.low_sessions_alert %}text-amber-600{% else %}text-brand-600{% endif %}">{{ client.sessions_left }}</p>
             <p class="text-[11px] uppercase tracking-wide text-gray-500">sesiones libres</p>
         </div>
         {% endif %}

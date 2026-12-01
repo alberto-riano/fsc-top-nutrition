@@ -7,11 +7,11 @@
 <div class="space-y-6 max-w-3xl mx-auto">
     {% if active_bono %}
     <div class="card p-6 flex items-center gap-6 border-brand-700/50">
-        {% with pct=active_bono.progress_pct left=active_bono.sessions_left %}
+        {% with left=client.sessions_left %}
         <div class="relative h-24 w-24 flex-shrink-0">
             <svg viewBox="0 0 36 36" class="h-24 w-24 -rotate-90">
                 <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#e2e8ee" stroke-width="3"></circle>
-                <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: rgb(var(--brand-500))" stroke-width="3" stroke-dasharray="{{ pct }} 100" stroke-linecap="round"></circle>
+                <circle cx="18" cy="18" r="15.9155" fill="none" style="stroke: rgb(var(--brand-500))" stroke-width="3" stroke-dasharray="{% widthratio left client.usable_total 100 %} 100" stroke-linecap="round"></circle>
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
                 <span class="text-2xl font-extrabold text-gray-900">{{ left }}</span>
@@ -20,9 +20,9 @@
         </div>
         {% endwith %}
         <div>
-            <p class="text-xs uppercase tracking-wide text-brand-600 font-semibold">Bono activo</p>
-            <p class="text-lg font-bold text-gray-900">{{ active_bono.get_bono_type_display }}</p>
-            <p class="text-sm text-gray-500">{{ active_bono.sessions_used }}/{{ active_bono.sessions_total }} usadas</p>
+            <p class="text-xs uppercase tracking-wide text-brand-600 font-semibold">Tus sesiones</p>
+            <p class="text-lg font-bold text-gray-900">Te queda{{ client.sessions_left|pluralize:"n" }} {{ client.sessions_left }}</p>
+            <p class="text-sm text-gray-500">{% if client.queued_sessions %}{{ active_bono.sessions_left }} de tu bono actual y {{ client.queued_sessions }} {% if client.usable_bonos|length > 2 %}de los siguientes{% else %}del siguiente{% endif %}{% else %}{{ active_bono.sessions_used }} de {{ active_bono.sessions_total }} usadas{% endif %}</p>
         </div>
     </div>
     {% endif %}
