@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from accounts import consent
 from accounts.models import DeviceToken, User
 from centers.models import Center
 from bonos.models import Bono, Session
@@ -41,12 +42,19 @@ class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.ReadOnlyField()
     is_trainer = serializers.ReadOnlyField()
     is_manager = serializers.ReadOnlyField()
+    consent = serializers.SerializerMethodField()
     center = CenterSerializer(read_only=True)
 
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
-                  'display_name', 'is_trainer', 'is_manager', 'center')
+                  'display_name', 'is_trainer', 'is_manager', 'center', 'consent')
+
+    def get_consent(self, obj):
+        """Solo a los clientes: lo que se les pide y si ya lo dieron."""
+        if not obj.is_client:
+            return None
+        return {**consent.text(obj), 'required': consent.required(obj), 'given_at': obj.health_consent_at}
 
 
 class ClientProfileSerializer(serializers.ModelSerializer):
@@ -67,7 +75,11 @@ class ClientProfileSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(source='user.first_name', read_only=True)
     last_name = serializers.CharField(source='user.last_name', read_only=True)
     trainer_name = serializers.CharField(source='trainer.display_name', read_only=True, default=None)
+    health_consent = serializers.SerializerMethodField()
     access_pending = serializers.SerializerMethodField()
+
+    def get_health_consent(self, obj):
+        return not consent.required(obj.user)
 
     class Meta:
         model = ClientProfile
@@ -78,6 +90,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
             'shows_body_composition', 'shows_strength_prs', 'shows_endurance_tests',
             'shows_plans', 'shows_metrics', 'username', 'phone', 'access_pending',
             'first_name', 'last_name', 'trainer', 'trainer_name', 'guardian_name', 'guardian_phone',
+            'health_consent',
         )
 
     def get_active_bono_id(self, obj):

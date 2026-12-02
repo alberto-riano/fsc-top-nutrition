@@ -65,6 +65,8 @@ class World:
             pdf=SimpleUploadedFile('plan.pdf', b'%PDF-1.4 secreto'))
 
     def user(self, name, role, **extra):
+        if role == 'cliente':
+            extra.setdefault('health_consent_version', '2026-12')
         return User.objects.create_user(
             username=name, email=name, password='x', role=role, center=self.center, **extra)
 

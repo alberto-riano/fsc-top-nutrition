@@ -26,6 +26,7 @@
             <div class="mt-1.5 flex flex-wrap items-center gap-2">
                 {% include 'clients/_profile_badge.html' with client=client %}
                 {% if not client.active %}<span class="badge badge-gray">Inactivo</span>{% endif %}
+                {% if not client.user.health_consent_at %}<span class="badge badge-amber" title="Lo da el cliente al entrar en la app o en la web">Sin consentimiento de salud</span>{% endif %}
                 {% if client.trainer %}<span class="badge badge-green">Con {{ client.trainer.display_name }}</span>{% endif %}
                 {% if client.user.phone %}<span class="text-sm text-gray-500">{{ client.user.phone }}</span>{% endif %}
                 <span class="text-sm text-gray-500">·</span>

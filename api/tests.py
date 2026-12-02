@@ -15,7 +15,7 @@ User = get_user_model()
 class TrainerApiTests(TestCase):
     def setUp(self):
         trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
-        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente')
+        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente', health_consent_version='2026-12')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.trainer = APIClient()
         self.trainer.force_authenticate(trainer)
@@ -112,7 +112,7 @@ class TrainerManagementTests(TestCase):
 
     def setUp(self):
         trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
-        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente', first_name='Ana', phone='600111222')
+        client_user = User.objects.create_user(center=make_center(), username='c', email='c@demo.com', password='x', role='cliente', health_consent_version='2026-12', first_name='Ana', phone='600111222')
         self.profile = ClientProfile.objects.create(user=client_user, profile_type='completo')
         self.api = APIClient()
         self.api.force_authenticate(trainer)
@@ -204,7 +204,7 @@ class TrainerManagementTests(TestCase):
         path = body['invite']['url'].split('testserver')[1]
         page = self.client.get(path)
         self.assertContains(page, 'lucia.perez@demo.com')
-        self.client.post(path, {'new_password1': 'Entrena-2026!', 'new_password2': 'Entrena-2026!'})
+        self.client.post(path, {'new_password1': 'Entrena-2026!', 'new_password2': 'Entrena-2026!', 'health_consent': 'on'})
         user.refresh_from_db()
         self.assertTrue(user.is_active)
 
@@ -253,7 +253,7 @@ class AccountDeletionTests(TestCase):
         from django.core.cache import cache
         cache.clear()  # el throttle de auth no debe arrastrarse entre tests
         self.trainer = User.objects.create_user(center=make_center(), username='t', email='t@demo.com', password='x', role='admin', is_center_admin=True)
-        self.user = User.objects.create_user(center=make_center(), username='c', email='ana', password='secreta-123', role='cliente', first_name='Ana', last_name='López')
+        self.user = User.objects.create_user(center=make_center(), username='c', email='ana', password='secreta-123', role='cliente', health_consent_version='2026-12', first_name='Ana', last_name='López')
         self.profile = ClientProfile.objects.create(user=self.user, profile_type='completo')
         self.api = APIClient()
         self.api.force_authenticate(self.user)

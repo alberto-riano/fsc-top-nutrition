@@ -16,7 +16,7 @@ def trainer():
 
 
 def client_profile(email='c@demo.com', profile_type='completo'):
-    u = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente')
+    u = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente', health_consent_version='2026-12')
     return ClientProfile.objects.create(user=u, profile_type=profile_type)
 
 

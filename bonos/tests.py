@@ -13,7 +13,7 @@ User = get_user_model()
 
 
 def make_client_profile(email='c@demo.com'):
-    user = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente')
+    user = User.objects.create_user(center=make_center(), username=email, email=email, password='x', role='cliente', health_consent_version='2026-12')
     return ClientProfile.objects.create(user=user, profile_type='completo')
 
 

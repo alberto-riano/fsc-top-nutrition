@@ -9,6 +9,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from accounts import consent
 from accounts.deletion import delete_account, is_last_manager
 from bonos.models import Bono
 from bonos.services import NoSessionsLeft, register_sessions
@@ -86,6 +87,20 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class ConsentView(APIView):
+    """POST lo da y DELETE lo retira: el consentimiento de salud de un cliente."""
+
+    def post(self, request):
+        if not request.user.is_client:
+            return Response({'detail': 'Solo lo dan los clientes.'}, status=status.HTTP_400_BAD_REQUEST)
+        consent.give(request.user, guardian=consent.is_minor_profile(request.user))
+        return Response(UserSerializer(request.user, context={'request': request}).data)
+
+    def delete(self, request):
+        consent.withdraw(request.user)
+        return Response(UserSerializer(request.user, context={'request': request}).data)
 
 
 class AccountDeleteView(APIView):

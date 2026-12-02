@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import SetPasswordForm, PasswordChangeForm
 
+from . import consent
+
 INPUT_CLASS = (
     'block w-full rounded-xl border-gray-300 bg-white px-3 py-2.5 '
     'text-gray-900 placeholder:text-gray-400 shadow-sm focus:border-brand-500 '
@@ -41,6 +43,20 @@ class StyledSetPasswordForm(SetPasswordForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _style(self.fields)
+
+
+class InviteForm(StyledSetPasswordForm):
+    """La invitación de un cliente: su contraseña y, a la vez, el consentimiento de salud."""
+
+    health_consent = forms.BooleanField(required=True, error_messages={
+        'required': 'Sin tu consentimiento no podemos guardar tus datos de salud.'})
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        if not consent.required(user):
+            del self.fields['health_consent']
+        else:
+            self.fields['health_consent'].label = consent.text(user)['accept']
 
 
 class StyledPasswordChangeForm(PasswordChangeForm):

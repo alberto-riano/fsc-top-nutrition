@@ -41,6 +41,11 @@ class User(AbstractUser):
     # Lleva el centro además de entrenar: equipo, altas, bonos y personalización.
     is_center_admin = models.BooleanField('Administra el centro', default=False)
 
+    # Consentimiento para tratar sus datos de salud (accounts/consent.py).
+    health_consent_at = models.DateTimeField('Consentimiento de salud', null=True, blank=True)
+    health_consent_version = models.CharField('Versión del consentimiento', max_length=20, blank=True)
+    health_consent_guardian = models.BooleanField('Lo dio su tutor', default=False)
+
     phone = models.CharField('Teléfono', max_length=20, blank=True)
     avatar = models.ImageField('Foto', upload_to='avatars/', blank=True)
 
