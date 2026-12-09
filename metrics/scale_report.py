@@ -102,7 +102,7 @@ def _ocr(image):
         image = image.resize((1500, round(image.height * factor)), Image.LANCZOS)
     try:
         langs = pytesseract.get_languages(config='')
-        lang = 'spa+eng' if 'spa' in langs else 'eng'
+        lang = 'spa' if 'spa' in langs else 'eng'  # spa+eng tarda más y no lee mejor
         return pytesseract.image_to_string(image, lang=lang, config='--psm 11', timeout=60)
     except pytesseract.TesseractNotFoundError as exc:
         raise ReportError('La lectura de informes no está disponible ahora mismo. Mete los datos a mano.') from exc
