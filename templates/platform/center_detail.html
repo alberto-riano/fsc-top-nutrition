@@ -12,25 +12,8 @@
             <a href="{% url 'platform:trainer_create' center.pk %}" class="btn-secondary">Añadir entrenador</a>
         </div>
         <ul class="divide-y divide-gray-100">
-            {% for trainer in trainers %}
-            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-                <span class="w-full min-w-0 sm:w-auto sm:flex-1">
-                    <span class="block truncate text-sm font-semibold text-gray-900">{{ trainer.display_name }}</span>
-                    <span class="block truncate text-xs text-gray-500">{{ trainer.email }}{% if trainer.last_login %} · entró el {{ trainer.last_login|date:"j M Y" }}{% endif %}</span>
-                </span>
-                {% if trainer.is_manager %}<span class="badge badge-green">Administra</span>{% endif %}
-                {% if not trainer.is_active %}<span class="badge badge-amber">Sin acceso</span>{% endif %}
-                {% if trainer.role == 'admin' and not trainer.is_superuser %}
-                <form method="post" action="{% url 'platform:trainer_admin' trainer.pk %}">{% csrf_token %}<input type="hidden" name="admin" value="{% if trainer.is_center_admin %}0{% else %}1{% endif %}"><button class="btn-ghost">{% if trainer.is_center_admin %}Quitar administración{% else %}Hacer administrador{% endif %}</button></form>
-                {% endif %}
-                {% if trainer.role == 'admin' %}
-                <a href="{% url 'platform:trainer_invite' trainer.pk %}" class="btn-ghost -ml-3 sm:ml-0">{% if trainer.is_active %}Nueva contraseña{% else %}Invitar{% endif %}</a>
-                {% if trainer.is_active %}
-                <form method="post" action="{% url 'platform:trainer_revoke' trainer.pk %}" x-data="{ sure: false }" @submit="if (!sure) { $event.preventDefault(); sure = true; setTimeout(() => sure = false, 4000) }">{% csrf_token %}
-                    <button class="btn-ghost" :class="sure && '!text-red-600'" x-text="sure ? '¿Seguro? Quitar' : 'Quitar acceso'">Quitar acceso</button>
-                </form>
-                {% endif %}{% endif %}
-            </li>
+            {% for m in trainers %}
+            {% include "platform/_member_row.html" with invite_view="platform:trainer_invite" admin_view="platform:trainer_admin" revoke_view="platform:trainer_revoke" %}
             {% empty %}<li class="py-6 text-sm text-gray-500">Nadie puede gestionar este centro todavía.</li>
             {% endfor %}
         </ul>

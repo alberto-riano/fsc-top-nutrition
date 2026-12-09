@@ -1,0 +1,44 @@
+{% comment %}
+Una persona del equipo. Lo usan la plataforma y quien administra el centro:
+cada uno pasa sus urls (invite_view, admin_view, revoke_view). Uno mismo y las
+cuentas de Trackaria no tienen opciones.
+{% endcomment %}
+<li class="flex items-start gap-3 py-4 sm:gap-4">
+    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {% if m.is_active %}bg-brand-100 text-brand-700{% else %}bg-gray-100 text-gray-500{% endif %} text-sm font-bold uppercase" aria-hidden="true">{{ m.first_name|slice:":1"|default:m.email|slice:":1" }}{{ m.last_name|slice:":1" }}</span>
+    <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p class="break-words text-sm font-semibold text-gray-900">{{ m.display_name }}{% if m == user %} <span class="font-normal text-gray-500">(tú)</span>{% endif %}</p>
+            {% if m.is_manager %}<span class="badge badge-green">Administra</span>{% else %}<span class="badge badge-gray">Entrenador</span>{% endif %}
+            {% if not m.is_active %}<span class="badge badge-amber">Sin acceso</span>{% elif m.password_weak %}<span class="badge badge-amber" title="Entró con una contraseña muy sencilla">Contraseña sencilla</span>{% endif %}
+        </div>
+        <p class="mt-0.5 break-all text-sm text-gray-500">{{ m.email }}</p>
+        <p class="mt-1 text-xs text-gray-500">
+            {{ m.clients_count }} cliente{{ m.clients_count|pluralize }} · {{ m.sessions_month }} sesi{{ m.sessions_month|pluralize:"ón,ones" }} este mes ·
+            {% if m.last_login %}entró el {{ m.last_login|date:"j M Y" }}{% elif m.is_active %}aún no ha entrado{% else %}pendiente de activar su cuenta{% endif %}
+        </p>
+    </div>
+    {% if m.role == 'admin' and not m.is_superuser and m != user %}
+    <div class="relative shrink-0" x-data="{ open: false, sure: false }" @keydown.escape.window="open = false">
+        <button type="button" class="btn-ghost !px-2.5" @click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="Opciones de {{ m.display_name }}">
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm0 5.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm0 5.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>
+        </button>
+        <div x-show="open" x-cloak x-transition.origin.top.right @click.outside="open = false; sure = false" role="menu"
+             class="absolute right-0 z-20 mt-1 w-60 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
+            <a href="{% url invite_view m.pk %}" role="menuitem" class="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                {% if m.is_active %}Cambiar su contraseña{% else %}Invitar o ponerle contraseña{% endif %}
+            </a>
+            <form method="post" action="{% url admin_view m.pk %}">{% csrf_token %}
+                <input type="hidden" name="admin" value="{% if m.is_center_admin %}0{% else %}1{% endif %}">
+                <button role="menuitem" class="block w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50">{% if m.is_center_admin %}Quitar administración{% else %}Hacer administrador{% endif %}</button>
+            </form>
+            {% if m.is_active %}
+            <form method="post" action="{% url revoke_view m.pk %}" class="border-t border-gray-100" @submit="if (!sure) { $event.preventDefault(); sure = true }">{% csrf_token %}
+                <button role="menuitem" class="block w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50">
+                    <span x-text="sure ? 'Pulsa otra vez para quitarle el acceso' : 'Quitar acceso'">Quitar acceso</span>
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</li>

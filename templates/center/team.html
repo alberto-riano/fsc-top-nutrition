@@ -11,20 +11,7 @@
         </div>
         <ul class="divide-y divide-gray-100">
             {% for m in members %}
-            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-4">
-                <div class="w-full min-w-0 sm:w-auto sm:flex-1">
-                    <p class="truncate text-sm font-semibold text-gray-900">{{ m.display_name }}{% if m == user %} <span class="font-normal text-gray-500">(tú)</span>{% endif %}</p>
-                    <p class="truncate text-xs text-gray-500">{{ m.email }}</p>
-                    <p class="text-xs text-gray-500">{{ m.clients_count }} cliente{{ m.clients_count|pluralize }} · {{ m.sessions_month }} sesi{{ m.sessions_month|pluralize:"ón,ones" }} este mes</p>
-                </div>
-                {% if m.is_manager %}<span class="badge badge-green">Administra</span>{% endif %}
-                {% if not m.is_active %}<span class="badge badge-amber">Sin acceso</span>{% endif %}
-                {% if m != user and not m.is_superuser %}
-                <a href="{% url 'center:team_invite' m.pk %}" class="btn-ghost">{% if m.is_active %}Nueva contraseña{% else %}Invitar{% endif %}</a>
-                <form method="post" action="{% url 'center:team_admin' m.pk %}">{% csrf_token %}<input type="hidden" name="admin" value="{% if m.is_center_admin %}0{% else %}1{% endif %}"><button class="btn-ghost">{% if m.is_center_admin %}Quitar administración{% else %}Hacer administrador{% endif %}</button></form>
-                {% if m.is_active %}<form method="post" action="{% url 'center:team_revoke' m.pk %}" data-confirm="{{ m.display_name }} dejará de poder entrar. Lo que ha apuntado se conserva y sus clientes quedan sin asignar." data-confirm-label="Quitar acceso">{% csrf_token %}<button class="btn-ghost hover:!text-red-600">Quitar acceso</button></form>{% endif %}
-                {% endif %}
-            </li>
+            {% include "platform/_member_row.html" with invite_view="center:team_invite" admin_view="center:team_admin" revoke_view="center:team_revoke" %}
             {% endfor %}
         </ul>
         <p class="mt-3 text-xs text-gray-500">Quien administra gestiona el equipo, las altas y bajas, los bonos y la personalización. Los demás marcan sesiones y apuntan medidas, marcas y planes.</p>

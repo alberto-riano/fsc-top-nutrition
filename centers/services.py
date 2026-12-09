@@ -76,6 +76,13 @@ def revoke_access(user):
     user.clients.update(trainer=None)
 
 
+def set_member_password(user, password):
+    """Le pone la contraseña quien gestiona el centro: ya puede entrar, sin invitación."""
+    user.set_password(password)
+    user.is_active = True
+    user.save(update_fields=['password', 'password_weak', 'is_active'])
+
+
 def trainer_invite(request, user):
     """Enlace y mensaje para que el entrenador active su cuenta."""
     url = invitation_url(request, user)

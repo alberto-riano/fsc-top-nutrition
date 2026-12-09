@@ -224,3 +224,27 @@ class SimplePasswordTests(TestCase):
         self.new_client('fer')
         resp = self.client.post(reverse('accounts:login'), {'username': 'fer@x.com', 'password': 'fer'}, follow=True)
         self.assertContains(resp, 'Tu contraseña es muy sencilla')
+
+    def test_set_a_member_password_from_the_invite_page(self):
+        sebas = User.objects.create_user(center=self.center, username='s', email='s@x.com', role='admin',
+                                         is_active=False)
+        sebas.set_unusable_password()
+        sebas.save()
+        self.client.force_login(self.manager)
+        url = reverse('center:team_invite', args=[sebas.pk])
+        self.assertContains(self.client.get(url), 'O ponle tú la contraseña')
+        self.assertEqual(self.client.post(url, {'password': 'seb'}).status_code, 200)  # muy corta aquí
+        self.relax()
+        self.assertRedirects(self.client.post(url, {'password': 'seb'}), reverse('center:team'))
+        sebas.refresh_from_db()
+        self.assertTrue(sebas.is_active and sebas.check_password('seb') and sebas.password_weak)
+
+    def test_platform_sets_a_trainer_password(self):
+        boss = User.objects.create_superuser(username='p', email='p@x.com', password='Clave-Larga-2026')
+        self.client.force_login(boss)
+        url = reverse('platform:trainer_invite', args=[self.manager.pk])
+        resp = self.client.post(url, {'password': 'Otra-Clave-Muy-Larga-1'})
+        self.assertRedirects(resp, reverse('platform:center', args=[self.center.pk]))
+        self.manager.refresh_from_db()
+        self.assertTrue(self.manager.check_password('Otra-Clave-Muy-Larga-1'))
+        self.assertContains(self.client.get(reverse('platform:center', args=[self.center.pk])), 'm@x.com')

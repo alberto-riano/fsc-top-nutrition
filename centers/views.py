@@ -18,7 +18,7 @@ from bonos.models import Session
 from clients.models import ClientProfile
 
 from . import services
-from .forms import CenterCreateForm, CenterForm, TeamMemberForm
+from .forms import CenterCreateForm, CenterForm, MemberPasswordForm, TeamMemberForm
 from .models import Center
 from .theme import HEX, app_theme, web_scale
 
@@ -105,7 +105,7 @@ def center_detail(request, pk):
     ]
     return render(request, 'platform/center_detail.html', {
         'center': center,
-        'trainers': services.team(center.pk).order_by('-is_active', 'first_name'),
+        'trainers': services.members(center.pk),
         'active_clients': clients.filter(active=True).count(),
         'total_clients': clients.count(),
         'recent_sessions': row['recent'] if row else 0,
@@ -164,12 +164,17 @@ def _trainer_or_404(pk):
 
 
 @platform_required
-@require_GET
 def trainer_invite(request, pk):
+    """La invitación para mandarle, o ponerle tú la contraseña."""
     trainer = _trainer_or_404(pk)
+    form = MemberPasswordForm(request.POST or None, member=trainer)
+    if request.method == 'POST' and form.is_valid():
+        services.set_member_password(trainer, form.cleaned_data['password'])
+        messages.success(request, PASSWORD_SET.format(name=trainer.first_name or trainer.display_name))
+        return redirect('platform:center', pk=trainer.center_id)
     return render(request, 'platform/trainer_invite.html', {
         'center': trainer.center, 'trainer': trainer, 'invite': services.trainer_invite(request, trainer),
-        'nav': 'centers',
+        'form': form, 'nav': 'centers',
     })
 
 
@@ -232,10 +237,16 @@ def _my_member(request, pk):
 
 
 @manager_required
-@require_GET
 def my_team_invite(request, pk):
+    """La invitación para mandarle, o ponerle tú la contraseña."""
     member = _my_member(request, pk)
-    return render(request, 'center/invite.html', {'member': member, 'invite': services.trainer_invite(request, member)})
+    form = MemberPasswordForm(request.POST or None, member=member)
+    if request.method == 'POST' and form.is_valid():
+        services.set_member_password(member, form.cleaned_data['password'])
+        messages.success(request, PASSWORD_SET.format(name=member.first_name or member.display_name))
+        return redirect('center:team')
+    return render(request, 'center/invite.html', {
+        'member': member, 'invite': services.trainer_invite(request, member), 'form': form})
 
 
 @manager_required

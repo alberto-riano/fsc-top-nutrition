@@ -2,6 +2,7 @@ from io import BytesIO
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
@@ -72,6 +73,25 @@ class TeamMemberForm(TrainerForm):
 
     def password_center(self):
         return self.center
+
+
+class MemberPasswordForm(StyledMixin, forms.Form):
+    """Ponerle tú la contraseña a alguien del equipo, en vez de mandarle la invitación."""
+
+    password = forms.CharField(label='Contraseña', widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
+
+    def __init__(self, *args, member, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.member = member
+        self.fields['password'].help_text = (
+            'Vale cualquiera: al entrar le recomendaremos cambiarla si es muy sencilla.'
+            if member.center and member.center.simple_passwords else
+            'Al menos 8 caracteres, que no sea muy común ni parecida a su nombre o email.')
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        validate_password(password, self.member)
+        return password
 
 
 class CenterCreateForm(TrainerForm):
