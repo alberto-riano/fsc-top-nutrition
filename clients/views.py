@@ -160,7 +160,7 @@ def client_detail(request, pk):
         'strength_prs': list(profile.strength_prs.select_related('exercise').all()[:30]),
         'endurance_tests': list(profile.endurance_tests.select_related('test_type').all()[:30]),
         'circumference_measurements': list(profile.circumference_measurements.all()[:20]),
-        'plans': list(profile.plans.all()),
+        'plans': list(profile.plans.prefetch_related('plan_products__product')),
         'questionnaire': getattr(profile, 'questionnaire', None),
         # Catálogos para los formularios rápidos
         'exercises': list(Exercise.objects.for_user(request.user)),

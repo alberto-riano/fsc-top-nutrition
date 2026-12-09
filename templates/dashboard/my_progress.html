@@ -8,23 +8,9 @@
 
     {% if client.shows_body_composition %}
     <div class="card p-5" data-chart-wrap>
-        <h3 class="section-title mb-4">Composición corporal
-            {% if body_chart.weight_trend %}
-            <span class="ml-2 inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-surface-secondary text-gray-600">
-                {% if body_chart.weight_trend.delta > 0 %}▲{% elif body_chart.weight_trend.delta < 0 %}▼{% else %}—{% endif %}
-                {{ body_chart.weight_trend.delta }} kg
-            </span>
-            {% endif %}
-        </h3>
+        <h3 class="section-title mb-4">Composición corporal</h3>
         {% if body_measurements %}
-        <div class="relative h-64"><canvas id="chart-body"></canvas></div>
-        <div class="mt-4 grid grid-cols-3 gap-3 text-center">
-            {% with last=body_measurements.0 %}
-            <div class="rounded-xl bg-surface-secondary p-3"><p class="text-xs text-gray-500">Peso</p><p class="text-lg font-bold text-gray-900">{{ last.weight_kg }} kg</p></div>
-            <div class="rounded-xl bg-surface-secondary p-3"><p class="text-xs text-gray-500">% grasa</p><p class="text-lg font-bold text-gray-900">{{ last.body_fat_pct|default:"—" }}</p></div>
-            <div class="rounded-xl bg-surface-secondary p-3"><p class="text-xs text-gray-500">% músculo</p><p class="text-lg font-bold text-gray-900">{{ last.muscle_mass_pct|default:"—" }}</p></div>
-            {% endwith %}
-        </div>
+        {% include 'components/body_metrics.html' %}
         {% else %}<p class="text-sm text-gray-500">Todavía no hay mediciones registradas.</p>{% endif %}
     </div>
     {% endif %}
@@ -81,18 +67,7 @@
     <div class="card p-5" data-chart-wrap>
         <h3 class="section-title mb-4">Tests físicos</h3>
         {% if endurance_chart %}
-        <div class="relative h-64"><canvas id="chart-endurance"></canvas></div>
-        <div class="mt-4 flex flex-wrap gap-2">
-            {% for t in endurance_chart %}
-            <div class="rounded-xl bg-surface-secondary px-3 py-2 flex items-center gap-2">
-                <div>
-                    <p class="text-xs text-gray-500">{{ t.name }}</p>
-                    <p class="text-sm font-bold text-brand-600">Mejor: {{ t.best }} {{ t.unit }}</p>
-                </div>
-                {% include 'components/trend_badge.html' with trend=t.trend improved=t.improved unit=' '|add:t.unit %}
-            </div>
-            {% endfor %}
-        </div>
+        {% include 'components/series_tabs.html' with series=endurance_chart canvas='chart-endurance' data='data-endurance' label='Mejor' %}
         {% else %}<p class="text-sm text-gray-500">Aún no hay tests registrados.</p>{% endif %}
     </div>
     {% endif %}
@@ -111,7 +86,7 @@
         if (!window.TraCoachCharts) return;
         TraCoachCharts.renderBody('chart-body', 'data-body');
         TraCoachCharts.renderMulti('chart-strength', 'data-strength');
-        TraCoachCharts.renderMulti('chart-endurance', 'data-endurance');
+        TraCoachCharts.renderMulti('chart-endurance', 'data-endurance', 0);
         TraCoachCharts.renderMulti('chart-cm', 'data-cm');
     });
 </script>

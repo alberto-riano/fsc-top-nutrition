@@ -1,0 +1,21 @@
+{% comment %}
+Varias series con distinta unidad (tests): una tarjeta por serie, con su mejor
+marca y su tendencia, que elige cuál se ve en la gráfica.
+Uso: {% include 'components/series_tabs.html' with series=endurance_chart canvas='chart-endurance' data='data-endurance' label='Mejor' %}
+{% endcomment %}
+<div x-data="{ i: 0 }" x-init="$watch('i', v => TraCoachCharts.renderMulti('{{ canvas }}', '{{ data }}', v))">
+    <div class="flex flex-wrap gap-2">
+        {% for t in series %}
+        <button type="button" @click="i = {{ forloop.counter0 }}"
+                class="flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition"
+                :class="i === {{ forloop.counter0 }} ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:border-gray-300'">
+            <span>
+                <span class="block text-xs text-gray-500">{{ t.name }}</span>
+                <span class="block text-sm font-bold text-gray-900">{{ label }}: {{ t.best }} {{ t.unit }}</span>
+            </span>
+            {% include 'components/trend_badge.html' with trend=t.trend improved=t.improved unit=' '|add:t.unit %}
+        </button>
+        {% endfor %}
+    </div>
+    <div class="relative mt-4 h-60"><canvas id="{{ canvas }}" role="img" aria-label="Evolución de los tests"></canvas></div>
+</div>

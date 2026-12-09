@@ -29,14 +29,32 @@ def body_series(client):
     rows = list(client.body_measurements.order_by('date'))
     labels = [_fmt(r.date) for r in rows]
     weight = [float(r.weight_kg) for r in rows]
+    fat = [float(r.body_fat_pct) if r.body_fat_pct is not None else None for r in rows]
+    muscle = [float(r.muscle_mass_pct) if r.muscle_mass_pct is not None else None for r in rows]
     return {
         'labels': labels,
         'weight': weight,
-        'body_fat': [float(r.body_fat_pct) if r.body_fat_pct is not None else None for r in rows],
-        'muscle': [float(r.muscle_mass_pct) if r.muscle_mass_pct is not None else None for r in rows],
+        'body_fat': fat,
+        'muscle': muscle,
         'count': len(rows),
         'weight_trend': _trend(weight),
+        # Una tarjeta por medida, cada una con su gráfica y su escala (kg y % no
+        # caben en el mismo eje). Bajar peso y grasa es mejorar; el músculo, subirlo.
+        'metrics': [m for m in (
+            _metric('weight', 'Peso', 'kg', weight, lower_is_better=True),
+            _metric('body_fat', 'Grasa', '%', fat, lower_is_better=True),
+            _metric('muscle', 'Músculo', '%', muscle, lower_is_better=False),
+        ) if m],
     }
+
+
+def _metric(key, name, unit, values, lower_is_better):
+    clean = [v for v in values if v is not None]
+    if not clean:
+        return None
+    trend = _trend(values)
+    improved = bool(trend and ((trend['delta'] < 0) if lower_is_better else (trend['delta'] > 0)))
+    return {'key': key, 'name': name, 'unit': unit, 'last': clean[-1], 'trend': trend, 'improved': improved}
 
 
 def strength_series(client):

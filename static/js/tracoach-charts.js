@@ -3,8 +3,10 @@
  * externas) para que la app sea 100% self-hosted y funcione sin CDN.
  *
  * API:
- *   TraCoachCharts.renderBody(canvasId, dataId)   // peso + % grasa + % músculo (o solo el peso)
- *   TraCoachCharts.renderMulti(canvasId, dataId)  // varias series (fuerza/tests)
+ *   TraCoachCharts.renderBody(canvasId, dataId, metric)  // una medida: 'weight' (por defecto), 'body_fat' o 'muscle'
+ *   TraCoachCharts.renderMulti(canvasId, dataId, only)   // varias series (fuerza/perímetros) o solo la `only`
+ * Se vuelve a dibujar al cambiar de tamaño, también cuando una pestaña oculta
+ * se enseña (antes se dibujaba a 0 px y salía estirada).
  * Los datos se leen de un <script type="application/json" id="dataId">.
  *
  * Incluye relleno degradado bajo la serie principal, el último punto
@@ -291,51 +293,63 @@
   }
 
   function render(canvas, labels, series) {
+    // Oculta (en una pestaña que no se ve): se dibujará al aparecer.
+    if (!canvas.clientWidth && !canvas.parentElement.clientWidth) return;
     const state = computeState(canvas, labels, series);
     canvas._chartState = state;
     paintBase(state);
     bindTooltip(canvas);
   }
 
-  function renderBody(canvasId, dataId, weightOnly) {
+  const BODY = {
+    weight: { name: 'Peso (kg)', color: 0 },
+    body_fat: { name: '% grasa', color: 1 },
+    muscle: { name: '% músculo', color: 2 },
+  };
+
+  function renderBody(canvasId, dataId, metric) {
     const canvas = document.getElementById(canvasId);
     const data = readData(dataId);
     if (!canvas || !data || !data.count) { hide(canvas); return; }
-    const series = [{ name: 'Peso (kg)', labels: data.labels, values: data.weight, color: PALETTE[0] }];
-    if (!weightOnly && data.body_fat && data.body_fat.some(v => v !== null))
-      series.push({ name: '% grasa', labels: data.labels, values: data.body_fat, color: PALETTE[1] });
-    if (!weightOnly && data.muscle && data.muscle.some(v => v !== null))
-      series.push({ name: '% músculo', labels: data.labels, values: data.muscle, color: PALETTE[2] });
-    const doRender = () => render(canvas, data.labels, series);
-    doRender();
-    bindResize(canvas, doRender);
+    const key = BODY[metric] ? metric : 'weight';  // `true` (versión anterior): solo el peso
+    const series = [{ name: BODY[key].name, labels: data.labels, values: data[key], color: PALETTE[BODY[key].color] || PALETTE[0] }];
+    draw(canvas, () => render(canvas, data.labels, series));
   }
 
-  function renderMulti(canvasId, dataId) {
+  function renderMulti(canvasId, dataId, only) {
     const canvas = document.getElementById(canvasId);
     const seriesData = readData(dataId);
     if (!canvas || !seriesData || !seriesData.length) { hide(canvas); return; }
     let labels = [];
     seriesData.forEach(s => { if (s.labels.length > labels.length) labels = s.labels; });
-    const series = seriesData.map((s, i) => ({
+    let series = seriesData.map((s, i) => ({
       name: s.name, labels: s.labels, values: s.values, color: PALETTE[i % PALETTE.length],
       dashed: i >= PALETTE.length,  // sin colores libres, se repiten a trazos
     }));
-    const doRender = () => render(canvas, labels, series);
-    doRender();
-    bindResize(canvas, doRender);
+    if (only !== undefined && series[only]) {
+      // Una sola serie (p. ej. un test, cada uno con su unidad): con sus propias fechas.
+      labels = seriesData[only].labels;
+      series = [series[only]];
+    }
+    draw(canvas, () => render(canvas, labels, series));
   }
 
-  let resizeTimer = null;
-  const registered = [];
-  function bindResize(canvas, doRender) {
-    registered.push(doRender);
-    if (bindResize._bound) return;
-    bindResize._bound = true;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => registered.forEach(fn => { try { fn(); } catch (e) {} }), 150);
-    });
+  // Dibuja y vuelve a dibujar cuando cambia el tamaño del contenedor (también
+  // al pasar de oculto a visible). Cada canvas guarda solo su último dibujo.
+  function draw(canvas, doRender) {
+    canvas._render = doRender;
+    doRender();
+    if (canvas._observed) return;
+    canvas._observed = true;
+    if (window.ResizeObserver) {
+      let last = 0;
+      new ResizeObserver(entries => {
+        const w = Math.round(entries[0].contentRect.width);
+        if (w && w !== last) { last = w; canvas._render(); }
+      }).observe(canvas.parentElement);
+    } else {
+      window.addEventListener('resize', () => canvas._render());
+    }
   }
 
   window.TraCoachCharts = { renderBody: renderBody, renderMulti: renderMulti };

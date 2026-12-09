@@ -165,18 +165,13 @@
         {% if client.shows_body_composition %}
         <div class="card p-5" data-chart-wrap>
             <div class="flex items-center justify-between mb-4">
-                <h3 class="section-title">Composición corporal
-                    {% if body_chart.weight_trend %}
-                    <span class="ml-2 inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-surface-secondary text-gray-600">
-                        {% if body_chart.weight_trend.delta > 0 %}▲{% elif body_chart.weight_trend.delta < 0 %}▼{% else %}—{% endif %}
-                        {{ body_chart.weight_trend.delta }} kg
-                    </span>
-                    {% endif %}
-                </h3>
+                <h3 class="section-title">Composición corporal</h3>
                 <a href="{% url 'metrics:body_create' client.pk %}" class="btn-secondary">+ Medición</a>
             </div>
-            <div class="relative h-64"><canvas id="chart-body"></canvas></div>
-            <div class="mt-4 overflow-x-auto">
+            {% include 'components/body_metrics.html' %}
+            <details class="mt-4 group">
+            <summary class="cursor-pointer list-none text-sm font-semibold text-gray-600 hover:text-gray-900 [&::-webkit-details-marker]:hidden">Ver las {{ body_measurements|length }} mediciones <span class="inline-block transition group-open:rotate-90">›</span></summary>
+            <div class="mt-2 overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead><tr class="text-left text-gray-500 border-b border-surface-border">
                         <th class="py-2 pr-3">Fecha</th><th class="py-2 pr-3">Peso</th><th class="py-2 pr-3">% grasa</th><th class="py-2 pr-3">% músculo</th><th></th>
@@ -186,8 +181,8 @@
                         <tr class="border-b border-surface-border/50">
                             <td class="py-2 pr-3 text-gray-600">{{ m.date|date:"d/m/y" }}</td>
                             <td class="py-2 pr-3 text-gray-900 font-medium">{{ m.weight_kg }} kg</td>
-                            <td class="py-2 pr-3 text-gray-600">{{ m.body_fat_pct|default:"—" }}</td>
-                            <td class="py-2 pr-3 text-gray-600">{{ m.muscle_mass_pct|default:"—" }}</td>
+                            <td class="py-2 pr-3 text-gray-600">{% if m.body_fat_pct %}{{ m.body_fat_pct }} %{% else %}—{% endif %}</td>
+                            <td class="py-2 pr-3 text-gray-600">{% if m.muscle_mass_pct %}{{ m.muscle_mass_pct }} %{% else %}—{% endif %}</td>
                             <td class="py-2 text-right">
                                 <form method="post" action="{% url 'metrics:body_delete' m.pk %}" data-confirm="¿Eliminar esta medición?" data-confirm-label="Eliminar">{% csrf_token %}
                                     <button class="text-red-600 hover:text-red-700 text-xs">Borrar</button>
@@ -198,6 +193,7 @@
                     </tbody>
                 </table>
             </div>
+            </details>
         </div>
 
         <div class="card p-5" data-chart-wrap>
@@ -290,20 +286,7 @@
                 <h3 class="section-title">Tests físicos</h3>
                 <a href="{% url 'metrics:test_create' client.pk %}" class="btn-secondary">+ Test</a>
             </div>
-            <div class="relative h-64"><canvas id="chart-endurance"></canvas></div>
-            {% if endurance_chart %}
-            <div class="mt-4 flex flex-wrap gap-2">
-                {% for t in endurance_chart %}
-                <div class="rounded-xl bg-surface-secondary px-3 py-2 flex items-center gap-2">
-                    <div>
-                        <p class="text-xs text-gray-500">{{ t.name }}</p>
-                        <p class="text-sm font-bold text-brand-600">Mejor: {{ t.best }} {{ t.unit }}</p>
-                    </div>
-                    {% include 'components/trend_badge.html' with trend=t.trend improved=t.improved unit=' '|add:t.unit %}
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
+            {% if endurance_chart %}{% include 'components/series_tabs.html' with series=endurance_chart canvas='chart-endurance' data='data-endurance' label='Mejor' %}{% endif %}
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead><tr class="text-left text-gray-500 border-b border-surface-border">
@@ -363,6 +346,22 @@
                 </div>
             </div>
             {% if p.content %}<p class="mt-3 text-sm text-gray-600 whitespace-pre-line line-clamp-4">{{ p.content }}</p>{% endif %}
+            {% with items=p.plan_products.all %}{% if items %}
+            <div class="mt-4">
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Productos recomendados</p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    {% for item in items %}
+                    <a href="{{ item.product.url }}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl border border-gray-200 p-2.5 hover:border-brand-500">
+                        {% include "products/_icon.html" with product=item.product %}
+                        <span class="min-w-0">
+                            <span class="block truncate text-sm font-semibold text-gray-900">{{ item.product.name }}</span>
+                            <span class="block truncate text-xs text-gray-500">{{ item.note|default:item.product.brand }}</span>
+                        </span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}{% endwith %}
         </div>
         {% empty %}
         <div class="card p-8 text-center text-gray-500">Sin planes. <a href="{% url 'plans:create' client.pk %}" class="text-brand-600">Crear el primero</a>.</div>
@@ -468,7 +467,7 @@
         if (!window.TraCoachCharts) return;
         TraCoachCharts.renderBody('chart-body', 'data-body');
         TraCoachCharts.renderMulti('chart-strength', 'data-strength');
-        TraCoachCharts.renderMulti('chart-endurance', 'data-endurance');
+        TraCoachCharts.renderMulti('chart-endurance', 'data-endurance', 0);
         TraCoachCharts.renderMulti('chart-cm', 'data-cm');
     });
 </script>

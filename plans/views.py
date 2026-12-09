@@ -22,17 +22,18 @@ def _detail(client_pk, tab='planes'):
 def plan_create(request, client_pk):
     client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
-        form = PlanForm(request.POST, request.FILES)
+        form = PlanForm(request.POST, request.FILES, products=_catalog(request))
         if form.is_valid():
             plan = form.save(commit=False)
             plan.client = client
             if form.cleaned_data.get('archive_previous'):
                 client.plans.filter(plan_type=plan.plan_type, archived=False).update(archived=True)
             plan.save()
+            form.save_products(plan)
             messages.success(request, 'Plan guardado.')
             return _detail(client_pk)
     else:
-        form = PlanForm()
+        form = PlanForm(products=_catalog(request), initial={'plan_type': request.GET.get('tipo') or None})
     return render(request, 'plans/form.html', {'form': form, 'client': client, 'is_create': True})
 
 
@@ -40,13 +41,14 @@ def plan_create(request, client_pk):
 def plan_edit(request, pk):
     plan = get_object_or_404(Plan.objects.for_user(request.user).select_related('client'), pk=pk)
     if request.method == 'POST':
-        form = PlanForm(request.POST, request.FILES, instance=plan)
+        form = PlanForm(request.POST, request.FILES, instance=plan, products=_catalog(request))
         if form.is_valid():
-            form.save()
+            plan = form.save()
+            form.save_products(plan)
             messages.success(request, 'Plan actualizado.')
             return _detail(plan.client_id)
     else:
-        form = PlanForm(instance=plan)
+        form = PlanForm(instance=plan, products=_catalog(request))
     return render(request, 'plans/form.html', {'form': form, 'client': plan.client, 'is_create': False})
 
 
@@ -168,3 +170,7 @@ def _icon_options():
     import json
     from .models import PRODUCT_ICONS
     return {'icon_choices': PRODUCT_ICONS, 'icon_labels': json.dumps(dict(PRODUCT_ICONS))}
+
+
+def _catalog(request):
+    return Product.objects.for_user(request.user)

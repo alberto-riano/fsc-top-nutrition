@@ -170,6 +170,24 @@ class IsolationTests(CenterTestCase):
         self.client.force_login(self.a.client_user)
         self.assertEqual(self.client.get(reverse('plans:products')).status_code, 403)
 
+    def test_nutrition_plan_with_products_on_the_web(self):
+        self.client.force_login(self.a.trainer)
+        product = self.a.product
+        res = self.client.post(reverse('plans:create', args=[self.a.profile.pk]), {
+            'plan_type': 'alimentacion', 'title': 'Definición', 'date': '2026-12-01',
+            'product': [str(product.pk), str(self.b.product.pk)],  # el de otro centro se ignora
+            f'note_{product.pk}': '5 g al día',
+        })
+        self.assertEqual(res.status_code, 302)
+        plan = Plan.objects.get(title='Definición')
+        self.assertEqual([(pp.product, pp.note) for pp in plan.plan_products.all()], [(product, '5 g al día')])
+        html = self.client.get(reverse('clients:detail', args=[self.a.profile.pk])).content.decode()
+        self.assertIn('Productos recomendados', html)
+        # Al editar se quitan los que se desmarcan.
+        self.client.post(reverse('plans:edit', args=[plan.pk]), {
+            'plan_type': 'alimentacion', 'title': 'Definición', 'date': '2026-12-01', 'content': 'Dieta'})
+        self.assertFalse(plan.plan_products.exists())
+
     def test_catalog_is_common_plus_own(self):
         data = self.a.api().get('/api/v1/trainer/catalog/').json()
         for key, mine, theirs in (('exercises', self.a.exercise, self.b.exercise),
