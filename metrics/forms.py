@@ -23,7 +23,7 @@ class BodyMeasurementForm(forms.ModelForm):
         model = BodyMeasurement
         fields = ['date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct', 'water_pct',
                   'visceral_fat', 'basal_metabolism', 'notes']
-        widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -34,7 +34,7 @@ class StrengthPRForm(forms.ModelForm):
     class Meta:
         model = StrengthPR
         fields = ['exercise', 'date', 'weight_kg', 'reps']
-        widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
     def __init__(self, *args, center, **kwargs):
         super().__init__(*args, **kwargs)
@@ -46,7 +46,7 @@ class EnduranceTestForm(forms.ModelForm):
     class Meta:
         model = EnduranceTest
         fields = ['test_type', 'date', 'value']
-        widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
     def __init__(self, *args, center, **kwargs):
         super().__init__(*args, **kwargs)
@@ -58,7 +58,7 @@ class CircumferenceMeasurementForm(forms.ModelForm):
     class Meta:
         model = CircumferenceMeasurement
         fields = ['date'] + [p['field'] for p in POINTS] + ['notes']
-        widgets = {'date': forms.DateInput(attrs={'type': 'date'})}
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

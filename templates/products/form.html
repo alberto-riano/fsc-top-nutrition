@@ -3,8 +3,22 @@
 {% block page_title %}{% if is_create %}Nuevo producto{% else %}Editar producto{% endif %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-2xl">
-    <form method="post" class="card space-y-4 p-6">
-        {% include 'components/form_fields.html' %}
+    <form method="post" class="card space-y-4 p-6" x-data="{ icon: '{{ form.icon.value|default:'' }}' }">
+        <fieldset>
+            <legend class="label">Icono <span class="font-normal text-gray-400">(opcional)</span></legend>
+            <div class="mt-1 grid grid-cols-6 gap-2 sm:grid-cols-8">
+                {% for value, label in form.icon.field.choices %}{% if value %}
+                <label title="{{ label }}" class="flex aspect-square cursor-pointer items-center justify-center rounded-xl border text-2xl transition"
+                       :class="icon === '{{ value }}' ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:border-gray-300'">
+                    <input type="radio" name="{{ form.icon.html_name }}" value="{{ value }}" x-model="icon" class="sr-only" aria-label="{{ label }}"{% if form.icon.value == value %} checked{% endif %}>{{ value }}
+                </label>
+                {% endif %}{% endfor %}
+            </div>
+            <p class="mt-1 text-xs text-gray-500" x-show="icon"><button type="button" class="underline" @click="icon = ''">Quitar icono</button></p>
+            <input type="radio" name="{{ form.icon.html_name }}" value="" x-model="icon" class="hidden">
+            {% for e in form.icon.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+        </fieldset>
+        {% include 'components/form_fields.html' with skip='icon' %}
         {% csrf_token %}
         <div class="flex justify-end gap-2 pt-2">
             <a href="{% url 'plans:products' %}" class="btn-ghost">Cancelar</a>

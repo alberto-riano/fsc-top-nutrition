@@ -24,7 +24,7 @@
         {% for p in products %}
         <li class="card flex flex-col p-5">
             <div class="flex items-start gap-3">
-                <span class="icon-tile">{% include "components/icon.html" with name="bag" %}</span>
+                {% include "products/_icon.html" with product=p %}
                 <div class="min-w-0 flex-1">
                     <h2 class="font-bold text-gray-900">{{ p.name }}</h2>
                     <p class="text-sm text-gray-500">{% if p.brand %}{{ p.brand }} · {% endif %}{% if p.plans_count %}en {{ p.plans_count }} plan{{ p.plans_count|pluralize:"es" }}{% else %}sin usar todavía{% endif %}</p>

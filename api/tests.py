@@ -36,6 +36,12 @@ class TrainerApiTests(TestCase):
         res = self.trainer.post('/api/v1/trainer/products/', {'name': 'X', 'url': 'ftp://x.com'}, format='json')
         self.assertEqual(res.status_code, 400)
 
+    def test_product_icon(self):
+        product = self.create_product(icon='🥛')
+        self.assertEqual(product['icon'], '🥛')
+        res = self.trainer.post('/api/v1/trainer/products/', {'name': 'X', 'url': 'https://x.com', 'icon': '🚗'}, format='json')
+        self.assertEqual(res.status_code, 400)  # solo los de la lista
+
     def test_nutrition_plan_with_products_reaches_client(self):
         product = self.create_product()
         res = self.trainer.post(

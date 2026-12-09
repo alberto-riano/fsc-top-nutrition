@@ -13,9 +13,10 @@ class AccountsConfig(AppConfig):
 
 
 def warn_weak_password(sender, request, user, **kwargs):
-    """En la web, a quien entra con una contraseña sencilla se le recomienda cambiarla."""
-    if request is None or not getattr(user, 'password_weak', False) or user.is_platform:
+    """En la web, a quien entra con una contraseña sencilla se le recomienda cambiarla, una sola vez."""
+    if request is None or not getattr(user, 'warn_weak_password', False) or user.is_platform:
         return
     from django.contrib import messages
     messages.warning(request, 'Tu contraseña es muy sencilla. Te recomendamos cambiarla en tu perfil: «Cambiar contraseña».',
                      fail_silently=True)
+    user.mark_weak_password_warned()

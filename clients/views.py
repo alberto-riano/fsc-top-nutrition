@@ -78,7 +78,7 @@ def client_create(request):
             return redirect('clients:detail', pk=profile.pk)
     else:
         form = ClientForm(user=request.user)
-    return render(request, 'clients/form.html', {'form': form, 'is_create': True})
+    return render(request, 'clients/form.html', {'form': form, 'is_create': True, **_form_options()})
 
 
 @trainer_required
@@ -103,7 +103,7 @@ def client_edit(request, pk):
             return redirect('clients:detail', pk=profile.pk)
     else:
         form = ClientForm(instance=profile, user=request.user)
-    return render(request, 'clients/form.html', {'form': form, 'is_create': False, 'client': profile})
+    return render(request, 'clients/form.html', {'form': form, 'is_create': False, 'client': profile, **_form_options()})
 
 
 @trainer_required
@@ -173,3 +173,18 @@ def client_detail(request, pk):
         'circumference_snapshot': charts.circumference_snapshot(profile),
     }
     return render(request, 'clients/detail.html', context)
+
+
+PROFILE_TEXTS = {
+    ClientProfile.PROFILE_COMPLETO: 'Medidas, fuerza, tests y planes de alimentación.',
+    ClientProfile.PROFILE_BASICO: 'Sesiones, bonos y composición corporal.',
+    ClientProfile.PROFILE_FUTBOLISTA: 'Tests físicos y datos del tutor (menores).',
+}
+
+
+def _form_options():
+    """Las tarjetas de tipo de perfil y los botones de sexo del formulario."""
+    return {
+        'profile_options': [(v, label, PROFILE_TEXTS[v]) for v, label in ClientProfile.PROFILE_CHOICES],
+        'sex_options': [('', 'Sin indicar'), *ClientProfile.SEX_CHOICES],
+    }

@@ -224,6 +224,20 @@ class SimplePasswordTests(TestCase):
         self.new_client('fer')
         resp = self.client.post(reverse('accounts:login'), {'username': 'fer@x.com', 'password': 'fer'}, follow=True)
         self.assertContains(resp, 'Tu contraseña es muy sencilla')
+        self.client.logout()
+        resp = self.client.post(reverse('accounts:login'), {'username': 'fer@x.com', 'password': 'fer'}, follow=True)
+        self.assertNotContains(resp, 'Tu contraseña es muy sencilla')  # solo una vez
+
+    def test_the_app_warns_once(self):
+        self.relax()
+        self.manager.set_password('abc')
+        self.manager.save()
+        self.assertTrue(self.api.get('/api/v1/me/').data['warn_weak_password'])
+        self.assertEqual(self.api.post('/api/v1/me/password/warned/').status_code, 204)
+        self.assertFalse(self.api.get('/api/v1/me/').data['warn_weak_password'])
+        self.manager.refresh_from_db()
+        self.manager.set_password('xyz')  # otra contraseña sencilla: se avisa de nuevo
+        self.assertTrue(self.manager.warn_weak_password)
 
     def test_set_a_member_password_from_the_invite_page(self):
         sebas = User.objects.create_user(center=self.center, username='s', email='s@x.com', role='admin',

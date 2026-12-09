@@ -40,9 +40,9 @@ class ClientForm(forms.ModelForm):
             'internal_notes',
         ]
         widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'birth_date': forms.DateInput(attrs={'type': 'date'}),
-            'goal': forms.Textarea(attrs={'rows': 2}),
+            'start_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'birth_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'goal': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Ej. Perder grasa y ganar fuerza'}),
             'internal_notes': forms.Textarea(attrs={'rows': 3}),
         }
 
@@ -55,10 +55,15 @@ class ClientForm(forms.ModelForm):
         self.fields['trainer'].queryset = team(user.center_id).filter(is_active=True)
         self.fields['trainer'].label_from_instance = lambda u: u.display_name
         self.fields['trainer'].empty_label = 'Sin asignar'
+        if self.instance._state.adding and not self.is_bound:
+            # Lo normal: quien da de alta lo lleva.
+            self.fields['trainer'].initial = user.pk if user.is_trainer else None
         # Prefill de los datos del usuario en edición. Ojo: el pk (UUID) se genera
         # con default, así que un objeto sin guardar ya tiene pk; el criterio de
         # "estamos editando" es que la instancia no esté en estado de alta.
         self._editing = not self.instance._state.adding
+        if not self._editing:
+            self.fields.pop('active', None)  # un alta siempre empieza activa
         if self._editing:
             u = self.instance.user
             self.fields['first_name'].initial = u.first_name
@@ -76,7 +81,7 @@ class ClientForm(forms.ModelForm):
         # En un alta los necesita quien da de alta; en la ficha, quien gestiona su acceso.
         if not user.can('client_access' if self._editing else 'add_clients'):
             for name in self.MANAGER_FIELDS:
-                del self.fields[name]
+                self.fields.pop(name, None)
         for name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs['class'] = CHECKBOX

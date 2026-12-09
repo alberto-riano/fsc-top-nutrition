@@ -13,6 +13,7 @@ urlpatterns = [
     path('me/profile/', views.MyClientProfileView.as_view(), name='my-profile'),
     path('me/consent/', views.ConsentView.as_view(), name='consent'),
     path('me/password/', views.PasswordView.as_view(), name='password'),
+    path('me/password/warned/', views.WeakPasswordWarnedView.as_view(), name='password-warned'),
     path('me/delete/', views.AccountDeleteView.as_view(), name='account-delete'),
 
     path('bonos/', views.BonoListView.as_view(), name='bonos'),

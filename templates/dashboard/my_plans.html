@@ -38,7 +38,8 @@
                 {% for item in items %}
                 <a href="{{ item.product.url }}" target="_blank" rel="noopener noreferrer"
                    class="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3 hover:border-brand-500">
-                    <span>
+                    {% include "products/_icon.html" with product=item.product %}
+                    <span class="flex-1">
                         <span class="block font-semibold text-gray-900">{{ item.product.name }}{% if item.product.brand %} <span class="text-gray-500 font-normal">· {{ item.product.brand }}</span>{% endif %}</span>
                         {% if item.note %}<span class="block text-sm text-gray-600">{{ item.note }}</span>{% endif %}
                     </span>

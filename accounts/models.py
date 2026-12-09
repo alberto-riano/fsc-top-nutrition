@@ -57,6 +57,8 @@ class User(AbstractUser):
     # Su contraseña no pasaría las reglas normales (accounts/passwords.py). Se
     # calcula al ponerla y al entrar, que es cuando se conoce.
     password_weak = models.BooleanField('Contraseña sencilla', default=False)
+    # Ya se le recomendó cambiarla: el aviso sale una vez por contraseña.
+    password_weak_warned = models.BooleanField('Avisado de la contraseña sencilla', default=False)
 
     phone = models.CharField('Teléfono', max_length=20, blank=True)
     avatar = models.ImageField('Foto', upload_to='avatars/', blank=True)
@@ -87,6 +89,17 @@ class User(AbstractUser):
         if raw_password is not None:
             from .passwords import is_weak
             self.password_weak = is_weak(raw_password, self)
+            self.password_weak_warned = False
+
+    @property
+    def warn_weak_password(self):
+        """Toca recomendarle cambiar la contraseña (una sola vez)."""
+        return self.password_weak and not self.password_weak_warned
+
+    def mark_weak_password_warned(self):
+        if not self.password_weak_warned:
+            self.password_weak_warned = True
+            self.save(update_fields=['password_weak_warned'])
 
     @property
     def is_trainer(self):

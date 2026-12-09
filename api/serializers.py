@@ -54,6 +54,7 @@ class UserSerializer(serializers.ModelSerializer):
     is_trainer = serializers.ReadOnlyField()
     is_manager = serializers.ReadOnlyField()
     permissions = serializers.ReadOnlyField()
+    warn_weak_password = serializers.ReadOnlyField()
     consent = serializers.SerializerMethodField()
     center = CenterSerializer(read_only=True)
 
@@ -61,7 +62,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
                   'display_name', 'is_trainer', 'is_manager', 'permissions', 'center', 'consent',
-                  'password_weak')
+                  'password_weak', 'warn_weak_password')
         read_only_fields = ('password_weak',)
 
     def get_consent(self, obj):
@@ -338,7 +339,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ('id', 'name', 'brand', 'description', 'url', 'active', 'plans_count')
+        fields = ('id', 'icon', 'name', 'brand', 'description', 'url', 'active', 'plans_count')
 
     def get_plans_count(self, obj):
         count = getattr(obj, 'plans_count', None)
@@ -364,10 +365,11 @@ class PlanProductSerializer(serializers.ModelSerializer):
     brand = serializers.CharField(source='product.brand', read_only=True)
     description = serializers.CharField(source='product.description', read_only=True)
     url = serializers.CharField(source='product.url', read_only=True)
+    icon = serializers.CharField(source='product.icon', read_only=True)
 
     class Meta:
         model = PlanProduct
-        fields = ('id', 'name', 'brand', 'description', 'url', 'note')
+        fields = ('id', 'icon', 'name', 'brand', 'description', 'url', 'note')
 
 
 class PlanSerializer(serializers.ModelSerializer):

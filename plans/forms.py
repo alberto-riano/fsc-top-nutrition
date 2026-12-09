@@ -17,7 +17,7 @@ class PlanForm(forms.ModelForm):
         model = Plan
         fields = ['plan_type', 'title', 'content', 'pdf', 'date']
         widgets = {
-            'date': forms.DateInput(attrs={'type': 'date'}),
+            'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'content': forms.Textarea(attrs={'rows': 10}),
         }
 
@@ -42,7 +42,7 @@ class PlanForm(forms.ModelForm):
 class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
-        fields = ['name', 'brand', 'url', 'description']
+        fields = ['icon', 'name', 'brand', 'url', 'description']
         labels = {'url': 'Enlace de compra'}
         widgets = {'url': forms.URLInput(attrs={'placeholder': 'https://'})}
 

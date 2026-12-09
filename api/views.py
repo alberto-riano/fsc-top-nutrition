@@ -124,8 +124,16 @@ class PasswordView(APIView):
         except DjangoValidationError as exc:
             return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(new)
-        user.save(update_fields=['password', 'password_weak'])
+        user.save(update_fields=['password', 'password_weak', 'password_weak_warned'])
         return Response(UserSerializer(user, context={'request': request}).data)
+
+
+class WeakPasswordWarnedView(APIView):
+    """La app ya le ha recomendado cambiar su contraseña sencilla: no se le vuelve a avisar."""
+
+    def post(self, request):
+        request.user.mark_weak_password_warned()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AccountDeleteView(APIView):

@@ -20,8 +20,8 @@ class BonoForm(forms.ModelForm):
         model = Bono
         fields = ['bono_type', 'sessions_total', 'price', 'purchase_date', 'expiry_date', 'notes']
         widgets = {
-            'purchase_date': forms.DateInput(attrs={'type': 'date'}),
-            'expiry_date': forms.DateInput(attrs={'type': 'date'}),
+            'purchase_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'expiry_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'notes': forms.Textarea(attrs={'rows': 2}),
         }
 

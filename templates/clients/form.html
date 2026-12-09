@@ -21,20 +21,75 @@
             {% if form.initial_password %}{% include 'clients/_field.html' with field=form.initial_password %}{% else %}<p class="text-xs text-gray-500">El email y la baja los cambia quien administra el centro.</p>{% endif %}
         </div>
 
-        <div class="card p-6 space-y-4">
-            <h2 class="section-title">Perfil</h2>
-            <div @change="ptype = $event.target.value">
-                {% include 'clients/_field.html' with field=form.profile_type %}
+        <div class="card p-6 space-y-6">
+            <div>
+                <h2 class="section-title">Perfil</h2>
+                <p class="mt-1 text-xs text-gray-500">Decide qué secciones verá en su app.</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {% include 'clients/_field.html' with field=form.sex %}
-                {% include 'clients/_field.html' with field=form.start_date %}
-                {% if form.trainer %}{% include 'clients/_field.html' with field=form.trainer %}{% endif %}
-                {% if form.active %}<label class="flex items-center gap-2.5 text-sm font-medium text-gray-600 sm:mt-8">
-                    {{ form.active }} {{ form.active.label }}
-                </label>{% endif %}
+
+            <fieldset>
+                <legend class="label">{{ form.profile_type.label }}</legend>
+                <div class="mt-1 grid gap-3 sm:grid-cols-3">
+                    {% for value, label, text in profile_options %}
+                    <label class="flex cursor-pointer flex-col gap-1 rounded-xl border p-4 transition"
+                           :class="ptype === '{{ value }}' ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:border-gray-300'">
+                        <span class="flex items-center gap-2">
+                            <input type="radio" name="{{ form.profile_type.html_name }}" value="{{ value }}" x-model="ptype" class="h-4 w-4 border-gray-300 text-brand-600 focus:ring-brand-500"{% if form.profile_type.value == value %} checked{% endif %}>
+                            <span class="text-sm font-semibold text-gray-900">{{ label }}</span>
+                        </span>
+                        <span class="text-xs leading-relaxed text-gray-500">{{ text }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% for e in form.profile_type.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+            </fieldset>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+                <fieldset>
+                    <legend class="label">{{ form.sex.label }}</legend>
+                    <div class="mt-1 inline-flex rounded-xl bg-gray-100 p-1" x-data="{ sex: '{{ form.sex.value|default:'' }}' }">
+                        {% for value, label in sex_options %}
+                        <label class="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium transition"
+                               :class="sex === '{{ value }}' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                            <input type="radio" name="{{ form.sex.html_name }}" value="{{ value }}" x-model="sex" class="sr-only"{% if form.sex.value|default:'' == value %} checked{% endif %}>{{ label }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">Para calcular bien su composición corporal.</p>
+                    {% for e in form.sex.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+                </fieldset>
+                <div>
+                    <label for="{{ form.start_date.id_for_label }}" class="label">{{ form.start_date.label }}</label>
+                    {{ form.start_date }}
+                    <p class="mt-1 text-xs text-gray-500">Desde cuándo entrena en el centro.</p>
+                    {% for e in form.start_date.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+                </div>
             </div>
-            {% include 'clients/_field.html' with field=form.goal %}
+
+            {% if form.trainer %}
+            <div>
+                <label for="{{ form.trainer.id_for_label }}" class="label">Entrenador habitual</label>
+                {{ form.trainer }}
+                <p class="mt-1 text-xs text-gray-500">Quien le lleva normalmente. Cualquiera del equipo puede atenderle.</p>
+                {% for e in form.trainer.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+            </div>
+            {% endif %}
+
+            <div>
+                <label for="{{ form.goal.id_for_label }}" class="label">{{ form.goal.label }}</label>
+                {{ form.goal }}
+                {% for e in form.goal.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+            </div>
+
+            {% if form.active and not is_create %}
+            <label class="flex items-start gap-3 rounded-xl border border-gray-200 p-4">
+                {{ form.active }}
+                <span>
+                    <span class="block text-sm font-semibold text-gray-900">Cliente activo</span>
+                    <span class="block text-xs text-gray-500">Desmárcalo para darle de baja: deja de poder entrar y sale de las listas. Sus datos se conservan.</span>
+                </span>
+            </label>
+            {% endif %}
         </div>
 
         <div class="card p-6 space-y-4" x-show="ptype === 'futbolista'" x-cloak>
