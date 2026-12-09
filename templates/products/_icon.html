@@ -1,1 +1,1 @@
-{% if product.icon %}<span class="icon-tile text-xl" aria-hidden="true">{{ product.icon }}</span>{% else %}<span class="icon-tile">{% include "components/icon.html" with name="bag" %}</span>{% endif %}
+{% comment %}El icono de un producto en su recuadro verde; sin icono, la bolsa.{% endcomment %}<span class="icon-tile">{% if product.icon %}{% include "products/icons/"|add:product.icon|add:".svg" %}{% else %}{% include "components/icon.html" with name="bag" %}{% endif %}</span>

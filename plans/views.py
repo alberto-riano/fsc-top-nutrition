@@ -127,7 +127,7 @@ def product_create(request):
         product = form.save()
         messages.success(request, f'«{product.name}» añadido.')
         return redirect('plans:products')
-    return render(request, 'products/form.html', {'form': form, 'is_create': True})
+    return render(request, 'products/form.html', {'form': form, 'is_create': True, **_icon_options()})
 
 
 @can_required('products')
@@ -138,7 +138,7 @@ def product_edit(request, pk):
         form.save()
         messages.success(request, 'Producto actualizado.')
         return redirect('plans:products')
-    return render(request, 'products/form.html', {'form': form, 'product': product})
+    return render(request, 'products/form.html', {'form': form, 'product': product, **_icon_options()})
 
 
 @can_required('products')
@@ -161,3 +161,10 @@ def product_restore(request, pk):
     product.save(update_fields=['active', 'updated_at'])
     messages.success(request, f'«{product.name}» vuelve al catálogo.')
     return redirect('plans:products')
+
+
+def _icon_options():
+    """Los iconos del selector y sus nombres (para el texto «Icono: Proteína»)."""
+    import json
+    from .models import PRODUCT_ICONS
+    return {'icon_choices': PRODUCT_ICONS, 'icon_labels': json.dumps(dict(PRODUCT_ICONS))}

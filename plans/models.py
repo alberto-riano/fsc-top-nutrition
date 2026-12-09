@@ -63,33 +63,33 @@ class Plan(models.Model):
         return self.plan_type == self.TYPE_NUTRITION
 
 
-# Iconos para el catálogo: casi todo es alimentación y suplementación. Emojis
-# para que se vean igual en la web y en la app sin dibujar nada.
+# Iconos para el catálogo: casi todo es alimentación y suplementación. Son
+# iconos de Ionicons (los mismos que la app); en la web, templates/products/icons.
 PRODUCT_ICONS = [
-    ('🥛', 'Proteína'),
-    ('⚡', 'Creatina o energía'),
-    ('💊', 'Cápsulas'),
-    ('🥤', 'Batido'),
-    ('💧', 'Hidratación'),
-    ('🧃', 'Bebida'),
-    ('☕', 'Cafeína'),
-    ('🍵', 'Infusión'),
-    ('🍫', 'Barrita'),
-    ('🥜', 'Frutos secos'),
-    ('🥣', 'Avena y cereales'),
-    ('🍯', 'Miel y cremas'),
-    ('🍌', 'Fruta'),
-    ('🥗', 'Comida'),
-    ('🥩', 'Carne'),
-    ('🐟', 'Pescado y omega 3'),
-    ('🥚', 'Huevo'),
-    ('🫒', 'Aceite'),
-    ('🌿', 'Natural'),
-    ('😴', 'Descanso'),
-    ('🏋️', 'Material'),
-    ('👟', 'Ropa'),
-    ('🧴', 'Cuidado'),
-    ('📘', 'Guía'),
+    ('flask', 'Suplemento'),
+    ('beaker', 'Batido'),
+    ('egg', 'Proteína'),
+    ('flash', 'Energía y creatina'),
+    ('medical', 'Salud'),
+    ('water', 'Hidratación'),
+    ('cafe', 'Cafeína'),
+    ('leaf', 'Natural'),
+    ('nutrition', 'Nutrición'),
+    ('fish', 'Omega 3'),
+    ('restaurant', 'Comida'),
+    ('fast-food', 'Snack'),
+    ('ice-cream', 'Capricho'),
+    ('heart', 'Corazón'),
+    ('fitness', 'Rendimiento'),
+    ('flame', 'Quemagrasas'),
+    ('bandage', 'Recuperación'),
+    ('moon', 'Descanso'),
+    ('sunny', 'Vitaminas'),
+    ('body', 'Cuerpo'),
+    ('barbell', 'Material'),
+    ('shirt', 'Ropa'),
+    ('footsteps', 'Calzado'),
+    ('book', 'Guía'),
 ]
 
 
@@ -111,7 +111,7 @@ class Product(models.Model):
     brand = models.CharField('Marca', max_length=80, blank=True)
     description = models.CharField('Descripción', max_length=255, blank=True)
     url = models.URLField('Enlace', max_length=500)
-    icon = models.CharField('Icono', max_length=8, choices=PRODUCT_ICONS, blank=True)
+    icon = models.CharField('Icono', max_length=20, choices=PRODUCT_ICONS, blank=True)
     # Archivar en vez de borrar: un producto que ya está en planes de clientes
     # no debe desaparecer de ellos; solo deja de ofrecerse para planes nuevos.
     active = models.BooleanField('Activo', default=True)
