@@ -41,7 +41,7 @@ class Bono(models.Model):
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Bono'
@@ -117,7 +117,7 @@ class Session(models.Model):
 
     created_at = models.DateTimeField('Registrada', auto_now_add=True)
 
-    objects = center_scoped('bono__client__user__center')
+    objects = center_scoped('bono__client__user__center', own='bono__client__trainer')
 
     class Meta:
         verbose_name = 'Sesión'

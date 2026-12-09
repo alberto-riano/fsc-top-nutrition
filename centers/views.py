@@ -18,7 +18,7 @@ from bonos.models import Session
 from clients.models import ClientProfile
 
 from . import services
-from .forms import CenterCreateForm, CenterForm, MemberPasswordForm, TeamMemberForm
+from .forms import CenterCreateForm, CenterForm, MemberPasswordForm, MemberRoleForm, TeamMemberForm
 from .models import Center
 from .theme import HEX, app_theme, web_scale
 
@@ -28,6 +28,7 @@ PALETTE = ['#e11d48', '#dc2626', '#ea580c', '#d97706', '#ca8a04', '#65a30d', '#1
            '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#475569', '#171717']
 
 PASSWORD_SET = '{name} ya puede entrar con su email y la contraseña que le has puesto.'
+ROLE_SAVED = 'Guardado lo que puede hacer {name}.'
 
 
 def center_logo(request, slug):
@@ -149,7 +150,7 @@ def trainer_create(request, pk):
     center = get_object_or_404(Center, pk=pk)
     form = TeamMemberForm(request.POST or None, center=center)
     if request.method == 'POST' and form.is_valid():
-        trainer = services.create_trainer(center, **form.cleaned_data)
+        trainer = services.create_trainer(center, **form.trainer_data())
         if trainer.has_usable_password():
             messages.success(request, PASSWORD_SET.format(name=trainer.first_name))
             return redirect('platform:center', pk=center.pk)
@@ -197,6 +198,20 @@ def trainer_admin(request, pk):
     return redirect('platform:center', pk=trainer.center_id)
 
 
+@platform_required
+def trainer_role(request, pk):
+    """Su papel y lo que puede hacer."""
+    trainer = _trainer_or_404(pk)
+    form = MemberRoleForm(request.POST or None, member=trainer)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, ROLE_SAVED.format(name=trainer.display_name))
+        return redirect('platform:center', pk=trainer.center_id)
+    return render(request, 'platform/member_role.html', {
+        'center': trainer.center, 'member': trainer, 'form': form, 'nav': 'centers',
+        'base': 'platform/base.html', 'back_url': reverse('platform:center', args=[trainer.center_id])})
+
+
 @login_required
 @require_GET
 def theme_preview(request):
@@ -221,7 +236,7 @@ def my_team(request):
 def my_team_add(request):
     form = TeamMemberForm(request.POST or None, center=request.user.center)
     if request.method == 'POST' and form.is_valid():
-        member = services.create_trainer(request.user.center, **form.cleaned_data)
+        member = services.create_trainer(request.user.center, **form.trainer_data())
         if member.has_usable_password():
             messages.success(request, PASSWORD_SET.format(name=member.first_name))
             return redirect('center:team')
@@ -257,6 +272,19 @@ def my_team_admin(request, pk):
     member.save(update_fields=['is_center_admin'])
     messages.success(request, f'{member.display_name} {"ya administra" if member.is_center_admin else "ya no administra"} el centro.')
     return redirect('center:team')
+
+
+@manager_required
+def my_team_role(request, pk):
+    """Su papel y lo que puede hacer."""
+    member = _my_member(request, pk)
+    form = MemberRoleForm(request.POST or None, member=member)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, ROLE_SAVED.format(name=member.display_name))
+        return redirect('center:team')
+    return render(request, 'platform/member_role.html', {
+        'member': member, 'form': form, 'base': 'base.html', 'back_url': reverse('center:team')})
 
 
 @manager_required

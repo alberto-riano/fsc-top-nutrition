@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from accounts.decorators import manager_required, trainer_required
+from accounts.decorators import can_required, trainer_required
 from bonos.services import sessions_calendar_data
 from metrics import charts
 from metrics.models import Exercise, EnduranceTestType
@@ -53,7 +53,7 @@ def client_list(request):
     return render(request, 'clients/list.html', context)
 
 
-@manager_required
+@can_required('add_clients')
 def client_create(request):
     if request.method == 'POST':
         form = ClientForm(request.POST, user=request.user)

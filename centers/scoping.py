@@ -8,11 +8,13 @@ from django.db import models
 from django.db.models import Q
 
 
-def center_scoped(lookup, *, shared=False):
+def center_scoped(lookup, *, shared=False, own=None):
     """
     Manager con `for_center` y `for_user`. `lookup` es el camino hasta el centro
     (p. ej. 'client__user__center'). Con `shared=True`, las filas sin centro son
-    comunes y las ven todos (el catálogo de ejercicios de serie).
+    comunes y las ven todos (el catálogo de ejercicios de serie). `own` es el
+    camino hasta el entrenador del cliente: a quien no puede ver a todos los
+    clientes, `for_user` le deja solo lo de los suyos.
     """
 
     class CenterScopedQuerySet(models.QuerySet):
@@ -26,6 +28,9 @@ def center_scoped(lookup, *, shared=False):
             return self.filter(condition)
 
         def for_user(self, user):
-            return self.for_center(getattr(user, 'center_id', None))
+            qs = self.for_center(getattr(user, 'center_id', None))
+            if own and getattr(user, 'is_trainer', False) and not user.sees_all_clients:
+                qs = qs.filter(**{own: user})
+            return qs
 
     return models.Manager.from_queryset(CenterScopedQuerySet)()

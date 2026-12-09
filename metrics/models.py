@@ -36,7 +36,7 @@ class BodyMeasurement(models.Model):
     notes = models.CharField('Notas', max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Medición corporal'
@@ -73,7 +73,7 @@ class CircumferenceMeasurement(models.Model):
     notes = models.CharField('Notas', max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Medida corporal (perímetros)'
@@ -146,7 +146,7 @@ class StrengthPR(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Récord de fuerza'
@@ -228,7 +228,7 @@ class EnduranceTest(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Test de resistencia'

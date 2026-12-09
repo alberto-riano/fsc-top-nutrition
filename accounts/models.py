@@ -41,6 +41,14 @@ class User(AbstractUser):
     # Lleva el centro además de entrenar: equipo, altas, bonos y personalización.
     is_center_admin = models.BooleanField('Administra el centro', default=False)
 
+    # Lo que puede hacer un entrenador que no administra (quien administra lo puede
+    # todo). Ver PERMISSIONS y can().
+    perm_add_clients = models.BooleanField('Dar de alta clientes', default=False)
+    perm_client_access = models.BooleanField('Dar de baja clientes y cambiar su acceso', default=False)
+    perm_bonos = models.BooleanField('Vender y cambiar bonos', default=False)
+    perm_products = models.BooleanField('Gestionar productos', default=True)
+    perm_all_clients = models.BooleanField('Ver a todos los clientes', default=True)
+
     # Consentimiento para tratar sus datos de salud (accounts/consent.py).
     health_consent_at = models.DateTimeField('Consentimiento de salud', null=True, blank=True)
     health_consent_version = models.CharField('Versión del consentimiento', max_length=20, blank=True)
@@ -89,6 +97,63 @@ class User(AbstractUser):
     def is_manager(self):
         """Administra su centro. Un superusuario de un centro también."""
         return self.is_trainer and (self.is_center_admin or self.is_superuser)
+
+    # Los permisos de un entrenador, en el orden en que se enseñan.
+    PERMISSIONS = [
+        ('all_clients', 'Ver a todos los clientes', 'Si no, solo los que lleva él.'),
+        ('add_clients', 'Dar de alta clientes', 'Con su invitación o su contraseña.'),
+        ('client_access', 'Dar de baja clientes y cambiar su acceso',
+         'La baja, el email, la contraseña y su entrenador.'),
+        ('bonos', 'Vender y cambiar bonos', 'Verá los precios.'),
+        ('products', 'Gestionar productos', 'Crear, editar y quitar productos del catálogo.'),
+    ]
+    PERMISSION_NAMES = [name for name, *_ in PERMISSIONS]
+
+    def can(self, permission):
+        """Si puede hacer algo: quien administra, todo; un entrenador, lo que tenga marcado."""
+        if not self.is_trainer:
+            return False
+        if self.is_manager:
+            return True
+        return getattr(self, f'perm_{permission}')
+
+    @property
+    def trainer_permissions(self):
+        """Lo que tiene marcado, aunque administre (al quitarle la administración vuelve a esto)."""
+        return {name: getattr(self, f'perm_{name}') for name in self.PERMISSION_NAMES}
+
+    def set_permissions(self, values):
+        """Marca los permisos que vengan en `values` ({nombre: bool}); devuelve los campos cambiados."""
+        fields = []
+        for name in self.PERMISSION_NAMES:
+            if name in values:
+                setattr(self, f'perm_{name}', bool(values[name]))
+                fields.append(f'perm_{name}')
+        return fields
+
+    @property
+    def permissions(self):
+        return {name: self.can(name) for name in self.PERMISSION_NAMES}
+
+    @property
+    def can_add_clients(self):
+        return self.can('add_clients')
+
+    @property
+    def can_client_access(self):
+        return self.can('client_access')
+
+    @property
+    def can_bonos(self):
+        return self.can('bonos')
+
+    @property
+    def can_products(self):
+        return self.can('products')
+
+    @property
+    def sees_all_clients(self):
+        return self.can('all_clients')
 
     @property
     def is_platform(self):

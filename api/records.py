@@ -10,7 +10,7 @@ from bonos.services import NoSessionsLeft, register_sessions
 from metrics.models import BodyMeasurement, CircumferenceMeasurement, EnduranceTest, StrengthPR
 from plans.models import Plan
 
-from .permissions import IsManager, IsTrainer
+from .permissions import Can, IsTrainer
 from .serializers import (
     BodyMeasurementSerializer,
     CircumferenceMeasurementSerializer,
@@ -83,7 +83,7 @@ class BonoView(RecordView):
 
     model = Bono
     serializer_class = TrainerBonoSerializer
-    permission_classes = [IsManager]
+    permission_classes = [Can('bonos')]
 
     def represent(self, serializer):
         return TrainerBonoReadSerializer(serializer.instance, context=self.get_serializer_context()).data

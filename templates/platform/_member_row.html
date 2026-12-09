@@ -1,6 +1,6 @@
 {% comment %}
 Una persona del equipo. Lo usan la plataforma y quien administra el centro:
-cada uno pasa sus urls (invite_view, admin_view, revoke_view). Uno mismo y las
+cada uno pasa sus urls (invite_view, role_view, revoke_view). Uno mismo y las
 cuentas de Trackaria no tienen opciones.
 {% endcomment %}
 <li class="flex items-start gap-3 py-4 sm:gap-4">
@@ -12,6 +12,7 @@ cuentas de Trackaria no tienen opciones.
             {% if not m.is_active %}<span class="badge badge-amber">Sin acceso</span>{% elif m.password_weak %}<span class="badge badge-amber" title="Entró con una contraseña muy sencilla">Contraseña sencilla</span>{% endif %}
         </div>
         <p class="mt-0.5 break-all text-sm text-gray-500">{{ m.email }}</p>
+        {% if not m.is_manager %}<p class="mt-1 text-xs text-gray-600">{% include "platform/_permission_summary.html" %}</p>{% endif %}
         <p class="mt-1 text-xs text-gray-500">
             {{ m.clients_count }} cliente{{ m.clients_count|pluralize }} · {{ m.sessions_month }} sesi{{ m.sessions_month|pluralize:"ón,ones" }} este mes ·
             {% if m.last_login %}entró el {{ m.last_login|date:"j M Y" }}{% elif m.is_active %}aún no ha entrado{% else %}pendiente de activar su cuenta{% endif %}
@@ -27,10 +28,7 @@ cuentas de Trackaria no tienen opciones.
             <a href="{% url invite_view m.pk %}" role="menuitem" class="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                 {% if m.is_active %}Cambiar su contraseña{% else %}Invitar o ponerle contraseña{% endif %}
             </a>
-            <form method="post" action="{% url admin_view m.pk %}">{% csrf_token %}
-                <input type="hidden" name="admin" value="{% if m.is_center_admin %}0{% else %}1{% endif %}">
-                <button role="menuitem" class="block w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50">{% if m.is_center_admin %}Quitar administración{% else %}Hacer administrador{% endif %}</button>
-            </form>
+            <a href="{% url role_view m.pk %}" role="menuitem" class="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Papel y permisos</a>
             {% if m.is_active %}
             <form method="post" action="{% url revoke_view m.pk %}" class="border-t border-gray-100" @submit="if (!sure) { $event.preventDefault(); sure = true }">{% csrf_token %}
                 <button role="menuitem" class="block w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50">

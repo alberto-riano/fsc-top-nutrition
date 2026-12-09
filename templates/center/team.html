@@ -11,10 +11,10 @@
         </div>
         <ul class="divide-y divide-gray-100">
             {% for m in members %}
-            {% include "platform/_member_row.html" with invite_view="center:team_invite" admin_view="center:team_admin" revoke_view="center:team_revoke" %}
+            {% include "platform/_member_row.html" with invite_view="center:team_invite" role_view="center:team_role" revoke_view="center:team_revoke" %}
             {% endfor %}
         </ul>
-        <p class="mt-3 text-xs text-gray-500">Quien administra gestiona el equipo, las altas y bajas, los bonos y la personalización. Los demás marcan sesiones y apuntan medidas, marcas y planes.</p>
+        <p class="mt-3 text-xs text-gray-500">Quien administra lo puede todo. Los entrenadores marcan sesiones y apuntan medidas, marcas y planes, y además lo que les permitas en «Papel y permisos» (menú ⋮).</p>
     </section>
 </div>
 {% endblock %}

@@ -46,7 +46,7 @@ class ClientForm(forms.ModelForm):
             'internal_notes': forms.Textarea(attrs={'rows': 3}),
         }
 
-    # Lo que solo cambia quien administra el centro: el acceso, la baja y el entrenador.
+    # El acceso, la baja y el entrenador: solo con permiso (User.can).
     MANAGER_FIELDS = ('email', 'active', 'trainer', 'initial_password')
 
     def __init__(self, *args, user, **kwargs):
@@ -73,7 +73,8 @@ class ClientForm(forms.ModelForm):
             self.fields['phone'].initial = u.phone
             # En edición no forzamos cambiar la contraseña.
             self.fields['initial_password'].label = 'Restablecer contraseña'
-        if not user.is_manager:
+        # En un alta los necesita quien da de alta; en la ficha, quien gestiona su acceso.
+        if not user.can('client_access' if self._editing else 'add_clients'):
             for name in self.MANAGER_FIELDS:
                 del self.fields[name]
         for name, field in self.fields.items():

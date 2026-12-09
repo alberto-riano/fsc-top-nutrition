@@ -57,14 +57,44 @@ class TrainerForm(StyledMixin, forms.Form):
         return data
 
 
-class TeamMemberForm(TrainerForm):
-    is_center_admin = forms.BooleanField(
-        label='También administra el centro', required=False,
-        help_text='Equipo, altas y bajas, bonos y personalización.',
-        widget=forms.CheckboxInput)
+ROLES = [
+    ('trainer', 'Entrenador', 'Entrena a sus clientes. Tú decides qué más puede hacer.'),
+    ('admin', 'Entrena y administra', 'Puede todo: equipo, altas y bajas, bonos, productos y personalización.'),
+]
 
+
+class RoleMixin:
+    """El papel (entrenador o entrena y administra) y, si es entrenador, sus permisos."""
+
+    def add_role_fields(self, member=None):
+        self.fields['role'] = forms.ChoiceField(
+            label='Papel', choices=[(value, label) for value, label, _ in ROLES], widget=forms.RadioSelect,
+            required=False,  # sin elegir, entrenador
+            initial='admin' if member and member.is_center_admin else 'trainer')
+        for name, label, help_text in User.PERMISSIONS:
+            field = User._meta.get_field(f'perm_{name}')
+            self.fields[f'perm_{name}'] = forms.BooleanField(
+                label=label, help_text=help_text, required=False, widget=forms.CheckboxInput,
+                initial=getattr(member, f'perm_{name}') if member else field.default)
+
+    def roles(self):
+        return ROLES
+
+    def permission_fields(self):
+        return [self[f'perm_{name}'] for name in User.PERMISSION_NAMES]
+
+    def role_data(self):
+        data = self.cleaned_data
+        return {
+            'is_center_admin': data['role'] == 'admin',
+            'permissions': {name: data[f'perm_{name}'] for name in User.PERMISSION_NAMES},
+        }
+
+
+class TeamMemberForm(RoleMixin, TrainerForm):
     def __init__(self, *args, center, **kwargs):
         super().__init__(*args, **kwargs)
+        self.add_role_fields()
         self.center = center
         if center.simple_passwords:
             self.fields['password'].help_text = (
@@ -73,6 +103,30 @@ class TeamMemberForm(TrainerForm):
 
     def password_center(self):
         return self.center
+
+    def trainer_data(self):
+        """Lo que necesita services.create_trainer."""
+        data = self.cleaned_data
+        return {
+            'first_name': data['first_name'], 'last_name': data['last_name'], 'email': data['email'],
+            'phone': data['phone'], 'password': data['password'], **self.role_data(),
+        }
+
+
+class MemberRoleForm(RoleMixin, forms.Form):
+    """Cambiar el papel y los permisos de alguien del equipo."""
+
+    def __init__(self, *args, member, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.member = member
+        self.add_role_fields(member)
+
+    def save(self):
+        data = self.role_data()
+        self.member.is_center_admin = data['is_center_admin']
+        fields = ['is_center_admin', *self.member.set_permissions(data['permissions'])]
+        self.member.save(update_fields=fields)
+        return self.member
 
 
 class MemberPasswordForm(StyledMixin, forms.Form):

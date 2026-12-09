@@ -29,6 +29,20 @@ def manager_required(view_func):
     return wrapped
 
 
+def can_required(permission):
+    """Solo quien tiene ese permiso (User.can): quien administra, o un entrenador al que se lo han dado."""
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapped(request, *args, **kwargs):
+            if request.user.is_authenticated and request.user.can(permission):
+                return view_func(request, *args, **kwargs)
+            raise PermissionDenied
+
+        return wrapped
+
+    return decorator
+
+
 def platform_required(view_func):
     """Solo la plataforma (Trackaria): ve y gestiona todos los centros."""
     @login_required

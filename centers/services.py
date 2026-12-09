@@ -25,7 +25,8 @@ def unique_slug(name):
     return slug
 
 
-def create_trainer(center, *, first_name, last_name, email, phone, is_center_admin=False, password=''):
+def create_trainer(center, *, first_name, last_name, email, phone, is_center_admin=False, password='',
+                   permissions=None):
     """
     Sin contraseña, la elige él desde su invitación. Con una, ya puede entrar
     (con una sencilla, la app le recomienda cambiarla).
@@ -33,6 +34,7 @@ def create_trainer(center, *, first_name, last_name, email, phone, is_center_adm
     user = User(
         username=f'entrenador-{uuid.uuid4().hex[:12]}', role='admin', center=center, is_active=bool(password),
         first_name=first_name, last_name=last_name, email=email, phone=phone, is_center_admin=is_center_admin)
+    user.set_permissions(permissions or {})
     if password:
         user.set_password(password)
     else:

@@ -23,7 +23,7 @@ from metrics.models import (
 from plans.models import Plan, Product
 from plans.services import remove_product
 
-from .permissions import ClientProfileMixin, IsTrainer, ManagerWrites, TrainerClientMixin
+from .permissions import Can, ClientProfileMixin, IsTrainer, TrainerClientMixin
 from .serializers import (
     BodyMeasurementSerializer,
     BonoSerializer,
@@ -229,9 +229,9 @@ class DeviceTokenRegisterView(generics.CreateAPIView):
 # -- Entrenador ---------------------------------------------------------------
 
 class TrainerClientListView(generics.ListCreateAPIView):
-    """Clientes del centro. POST (quien administra) da de alta uno y devuelve su invitación."""
+    """Clientes del centro. POST (con permiso) da de alta uno y devuelve su invitación."""
 
-    permission_classes = [ManagerWrites]
+    permission_classes = [Can('add_clients', reads=True)]
     serializer_class = ClientListItemSerializer
 
     def get_queryset(self):
@@ -271,7 +271,7 @@ class TrainerClientDetailView(TrainerClientMixin, generics.RetrieveUpdateAPIView
 
 
 class TrainerBonoListView(TrainerClientMixin, generics.ListCreateAPIView):
-    permission_classes = [ManagerWrites]
+    permission_classes = [Can('bonos', reads=True)]
     serializer_class = TrainerBonoReadSerializer
 
     def get_queryset(self):
@@ -390,7 +390,7 @@ class TrainerPlanListCreateView(TrainerClientMixin, generics.ListCreateAPIView):
 class TrainerProductListCreateView(generics.ListCreateAPIView):
     """Catálogo de productos. `?all=1` incluye los archivados."""
 
-    permission_classes = [IsTrainer]
+    permission_classes = [Can('products', reads=True)]
     serializer_class = ProductSerializer
     pagination_class = None
 
@@ -410,7 +410,7 @@ class TrainerProductDetailView(generics.RetrieveUpdateDestroyAPIView):
     archiva, para que los clientes que lo tienen lo sigan viendo.
     """
 
-    permission_classes = [IsTrainer]
+    permission_classes = [Can('products', reads=True)]
     serializer_class = ProductSerializer
 
     def get_queryset(self):

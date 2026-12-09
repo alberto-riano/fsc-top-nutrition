@@ -44,6 +44,27 @@ class ManagerWrites(IsManager):
         return super().has_permission(request, view)
 
 
+def Can(permission, *, reads=False):
+    """
+    Permiso de User.can. Con `reads=True` cualquiera del equipo mira y solo
+    quien tiene el permiso cambia (como ManagerWrites).
+    """
+
+    class CanPermission(BasePermission):
+        message = 'No tienes permiso para hacer esto. Pídeselo a quien administra el centro.'
+
+        def has_permission(self, request, view):
+            user = request.user
+            if not (user and user.is_authenticated):
+                return False
+            if reads and request.method in SAFE_METHODS:
+                return user.is_trainer
+            return user.can(permission)
+
+    CanPermission.__name__ = f'Can_{permission}'
+    return CanPermission
+
+
 class TrainerClientMixin:
     """Resuelve el `ClientProfile` indicado en la URL para los endpoints de entrenador."""
 

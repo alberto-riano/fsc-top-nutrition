@@ -53,13 +53,15 @@ class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.ReadOnlyField()
     is_trainer = serializers.ReadOnlyField()
     is_manager = serializers.ReadOnlyField()
+    permissions = serializers.ReadOnlyField()
     consent = serializers.SerializerMethodField()
     center = CenterSerializer(read_only=True)
 
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
-                  'display_name', 'is_trainer', 'is_manager', 'center', 'consent', 'password_weak')
+                  'display_name', 'is_trainer', 'is_manager', 'permissions', 'center', 'consent',
+                  'password_weak')
         read_only_fields = ('password_weak',)
 
     def get_consent(self, obj):
@@ -193,7 +195,7 @@ class TrainerBonoReadSerializer(BonoSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if not self.context['request'].user.is_manager:
+        if not self.context['request'].user.can('bonos'):
             data['price'] = None
         return data
 
@@ -435,10 +437,10 @@ class ClientEditSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        if not self.context['request'].user.is_manager:
+        if not self.context['request'].user.can('client_access'):
             denied = [f for f in self.MANAGER_FIELDS if f in attrs]
             if denied:
-                raise serializers.ValidationError({f: 'Solo lo cambia quien administra el centro.' for f in denied})
+                raise serializers.ValidationError({f: 'No tienes permiso para cambiarlo.' for f in denied})
         if attrs.get('profile_type', self.instance.profile_type) == ClientProfile.PROFILE_FUTBOLISTA:
             current = lambda f: attrs.get(f, getattr(self.instance, f))  # noqa: E731
             if not current('birth_date'):
@@ -615,14 +617,30 @@ class TeamMemberSerializer(serializers.ModelSerializer):
     sessions_month = serializers.IntegerField(read_only=True, default=0)
     # Las cuentas de Trackaria no se gestionan desde el centro.
     editable = serializers.SerializerMethodField()
+    # Lo que tiene marcado como entrenador (si administra, puede todo igualmente).
+    permissions = serializers.ReadOnlyField(source='trainer_permissions')
+    password_weak = serializers.ReadOnlyField()
 
     class Meta:
         model = User
         fields = ('id', 'display_name', 'first_name', 'last_name', 'email', 'phone', 'is_active', 'is_manager',
-                  'clients_count', 'sessions_month', 'editable')
+                  'clients_count', 'sessions_month', 'editable', 'permissions', 'password_weak')
 
     def get_editable(self, obj):
         return not obj.is_superuser and obj.pk != self.context['request'].user.pk
+
+
+class PermissionsField(serializers.DictField):
+    """{nombre: bool} con los permisos de User.PERMISSIONS; los que falten no se tocan."""
+
+    child = serializers.BooleanField()
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        unknown = set(value) - set(User.PERMISSION_NAMES)
+        if unknown:
+            raise serializers.ValidationError(f'Permisos desconocidos: {", ".join(sorted(unknown))}.')
+        return value
 
 
 class TeamMemberCreateSerializer(serializers.Serializer):
@@ -632,6 +650,7 @@ class TeamMemberCreateSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     is_center_admin = serializers.BooleanField(required=False, default=False)
     password = serializers.CharField(required=False, allow_blank=True, write_only=True, default='')
+    permissions = PermissionsField(required=False, default=dict)
 
     def validate_email(self, value):
         value = value.strip().lower()

@@ -13,7 +13,7 @@
         </div>
         <ul class="divide-y divide-gray-100">
             {% for m in trainers %}
-            {% include "platform/_member_row.html" with invite_view="platform:trainer_invite" admin_view="platform:trainer_admin" revoke_view="platform:trainer_revoke" %}
+            {% include "platform/_member_row.html" with invite_view="platform:trainer_invite" role_view="platform:trainer_role" revoke_view="platform:trainer_revoke" %}
             {% empty %}<li class="py-6 text-sm text-gray-500">Nadie puede gestionar este centro todavía.</li>
             {% endfor %}
         </ul>

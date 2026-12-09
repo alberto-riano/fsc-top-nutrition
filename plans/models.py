@@ -44,7 +44,7 @@ class Plan(models.Model):
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
 
-    objects = center_scoped('client__user__center')
+    objects = center_scoped('client__user__center', own='client__trainer')
 
     class Meta:
         verbose_name = 'Plan'

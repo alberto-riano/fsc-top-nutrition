@@ -14,7 +14,7 @@ from centers.services import create_trainer, members, revoke_access, trainer_inv
 from clients.models import ClientProfile
 
 from .permissions import IsManager, IsTrainer, ManagerWrites
-from .serializers import TeamMemberCreateSerializer, TeamMemberSerializer
+from .serializers import PermissionsField, TeamMemberCreateSerializer, TeamMemberSerializer
 
 # Días sin entrenar a partir de los que un cliente activo se da por parado.
 IDLE_DAYS = 21
@@ -118,12 +118,24 @@ class TeamMemberView(APIView):
     permission_classes = [IsManager]
 
     def patch(self, request, pk):
+        """Si administra (is_center_admin) y lo que puede hacer como entrenador (permissions)."""
         member = get_member(request, pk)
-        value = request.data.get('is_center_admin')
-        if not isinstance(value, bool):
-            raise ValidationError({'is_center_admin': 'Indica si administra el centro.'})
-        member.is_center_admin = value
-        member.save(update_fields=['is_center_admin'])
+        fields = []
+        if 'is_center_admin' in request.data:
+            value = request.data['is_center_admin']
+            if not isinstance(value, bool):
+                raise ValidationError({'is_center_admin': 'Indica si administra el centro.'})
+            member.is_center_admin = value
+            fields.append('is_center_admin')
+        if 'permissions' in request.data:
+            field = PermissionsField()
+            try:
+                fields += member.set_permissions(field.run_validation(request.data['permissions']))
+            except ValidationError as exc:
+                raise ValidationError({'permissions': exc.detail})
+        if not fields:
+            raise ValidationError({'detail': 'No hay nada que cambiar.'})
+        member.save(update_fields=fields)
         return Response(TeamMemberSerializer(member, context={'request': request}).data)
 
     def delete(self, request, pk):

@@ -1,0 +1,12 @@
+{% extends base %}
+{% block title %}Papel y permisos{% endblock %}
+{% block mobile_title %}Papel y permisos{% endblock %}
+{% block crumbs %}{% if center %}{% url 'platform:center' center.pk as href %}{% include "platform/_crumb.html" with label=center.name %}{% endif %}{% endblock %}
+{% block page_title %}{{ member.display_name }}{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Qué papel tiene en el centro y qué puede hacer.</p>{% endblock %}
+{% block content %}
+<form method="post" class="{% if center %}max-w-xl{% else %}mx-auto max-w-xl{% endif %} space-y-6">{% csrf_token %}
+    <section class="card p-5 sm:p-6">{% include "platform/_role_fields.html" %}</section>
+    <div class="flex justify-end gap-2"><a href="{{ back_url }}" class="btn-ghost">Cancelar</a><button class="btn-primary">Guardar</button></div>
+</form>
+{% endblock %}

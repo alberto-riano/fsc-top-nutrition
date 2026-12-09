@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import trainer_required
+from accounts.decorators import can_required, trainer_required
 from clients.models import ClientProfile
 from .forms import PlanForm, ProductForm
 from .models import Plan, Product
@@ -120,7 +120,7 @@ def product_list(request):
     })
 
 
-@trainer_required
+@can_required('products')
 def product_create(request):
     form = ProductForm(request.POST or None, instance=Product(center=request.user.center))
     if request.method == 'POST' and form.is_valid():
@@ -130,7 +130,7 @@ def product_create(request):
     return render(request, 'products/form.html', {'form': form, 'is_create': True})
 
 
-@trainer_required
+@can_required('products')
 def product_edit(request, pk):
     product = _product(request, pk)
     form = ProductForm(request.POST or None, instance=product)
@@ -141,7 +141,7 @@ def product_edit(request, pk):
     return render(request, 'products/form.html', {'form': form, 'product': product})
 
 
-@trainer_required
+@can_required('products')
 @require_POST
 def product_remove(request, pk):
     product = _product(request, pk)
@@ -153,7 +153,7 @@ def product_remove(request, pk):
     return redirect('plans:products')
 
 
-@trainer_required
+@can_required('products')
 @require_POST
 def product_restore(request, pk):
     product = _product(request, pk)

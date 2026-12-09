@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import manager_required, trainer_required
+from accounts.decorators import can_required, trainer_required
 from clients.models import ClientProfile
 from .forms import BonoForm, SessionForm
 from .models import Bono, Session
@@ -19,7 +19,7 @@ def _detail_url(client_pk):
     return reverse('clients:detail', kwargs={'pk': client_pk})
 
 
-@manager_required
+@can_required('bonos')
 def bono_create(request, client_pk):
     client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
@@ -35,7 +35,7 @@ def bono_create(request, client_pk):
     return render(request, 'bonos/form.html', {'form': form, 'client': client, 'is_create': True})
 
 
-@manager_required
+@can_required('bonos')
 def bono_edit(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user).select_related('client'), pk=pk)
     if request.method == 'POST':
@@ -49,7 +49,7 @@ def bono_edit(request, pk):
     return render(request, 'bonos/form.html', {'form': form, 'client': bono.client, 'is_create': False})
 
 
-@manager_required
+@can_required('bonos')
 @require_POST
 def bono_archive(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)
@@ -59,7 +59,7 @@ def bono_archive(request, pk):
     return _detail(bono.client_id)
 
 
-@manager_required
+@can_required('bonos')
 @require_POST
 def bono_delete(request, pk):
     bono = get_object_or_404(Bono.objects.for_user(request.user), pk=pk)

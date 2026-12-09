@@ -94,7 +94,7 @@
     <div x-show="tab === 'bonos'" class="space-y-5" x-cloak>
         <div class="flex items-center justify-between">
             <h3 class="section-title">Bonos</h3>
-            {% if user.is_manager %}<a href="{% url 'bonos:create' client.pk %}" class="btn-primary">+ Nuevo bono</a>{% endif %}
+            {% if user.can_bonos %}<a href="{% url 'bonos:create' client.pk %}" class="btn-primary">+ Nuevo bono</a>{% endif %}
         </div>        {% for b in bonos %}
         <div class="card p-5">
             <div class="flex items-center justify-between gap-3">
@@ -104,7 +104,7 @@
                     </p>
                     <p class="text-sm text-gray-500 mt-0.5">
                         {{ b.sessions_used }}/{{ b.sessions_total }} usadas · quedan {{ b.sessions_left }}
-                        {% if b.price and user.is_manager %}· {{ b.price }} €{% endif %}
+                        {% if b.price and user.can_bonos %}· {{ b.price }} €{% endif %}
                         {% if b.expiry_date %}· caduca {{ b.expiry_date|date:"d/m/Y" }}{% endif %}
                     </p>
                 </div>
@@ -112,7 +112,7 @@
                     <a href="{% url 'bonos:session_create' client.pk %}?bono={{ b.pk }}" class="btn-ghost !px-2" title="Añadir sesión">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     </a>
-                    {% if user.is_manager %}<a href="{% url 'bonos:edit' b.pk %}" class="btn-ghost !px-2" title="Editar">
+                    {% if user.can_bonos %}<a href="{% url 'bonos:edit' b.pk %}" class="btn-ghost !px-2" title="Editar">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     </a>
                     <form method="post" action="{% url 'bonos:archive' b.pk %}">{% csrf_token %}
@@ -132,7 +132,7 @@
             </div>
         </div>
         {% empty %}
-        <div class="card p-8 text-center text-gray-500">Aún no hay bonos.{% if user.is_manager %} <a href="{% url 'bonos:create' client.pk %}" class="text-brand-600">Crear el primero</a>.{% endif %}</div>
+        <div class="card p-8 text-center text-gray-500">Aún no hay bonos.{% if user.can_bonos %} <a href="{% url 'bonos:create' client.pk %}" class="text-brand-600">Crear el primero</a>.{% endif %}</div>
         {% endfor %}
 
         <div class="flex items-center justify-between pt-2">

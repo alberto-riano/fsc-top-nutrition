@@ -68,7 +68,7 @@ class ClientProfile(models.Model):
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)
 
-    objects = center_scoped('user__center')
+    objects = center_scoped('user__center', own='trainer')
 
     class Meta:
         verbose_name = 'Cliente'

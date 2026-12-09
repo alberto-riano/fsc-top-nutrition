@@ -1,0 +1,1 @@
+{% spaceless %}{% if m.perm_all_clients %}Ve a todos los clientes{% else %}Solo ve a sus clientes{% endif %}{% if m.perm_add_clients %} · da de alta{% endif %}{% if m.perm_client_access %} · bajas y accesos{% endif %}{% if m.perm_bonos %} · bonos{% endif %}{% if m.perm_products %} · productos{% endif %}{% endspaceless %}

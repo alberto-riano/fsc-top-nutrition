@@ -577,6 +577,64 @@ class RoleTests(CenterTestCase):
         res = self.admin.patch(self.base, {'trainer': str(self.b.trainer.pk)}, format='json')
         self.assertEqual(res.status_code, 400)
 
+    def grant(self, **perms):
+        for name, value in perms.items():
+            setattr(self.coach, f'perm_{name}', value)
+        self.coach.save()
+
+    def test_permissions_open_what_a_trainer_can_do(self):
+        self.grant(add_clients=True, client_access=True, bonos=True)
+        res = self.api.post('/api/v1/trainer/clients/', {'first_name': 'X', 'email': 'x@x.com'}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(self.api.patch(self.base, {'active': False}, format='json').status_code, 200)
+        self.assertEqual(self.api.post(f'{self.base}bonos/', {'sessions_total': 5}, format='json').status_code, 201)
+        self.assertIsNotNone(self.api.get(f'{self.base}bonos/').json()[0]['price'] or 0)
+        self.assertTrue(self.api.get('/api/v1/me/').json()['permissions']['bonos'])
+        self.assertEqual(self.api.get('/api/v1/trainer/center/').status_code, 403)  # sigue sin administrar
+
+    def test_without_products_only_reads_them(self):
+        self.grant(products=False)
+        self.assertEqual(self.api.get('/api/v1/trainer/products/').status_code, 200)
+        res = self.api.post('/api/v1/trainer/products/', {'name': 'Creatina'}, format='json')
+        self.assertEqual(res.status_code, 403)
+        self.client.force_login(self.coach)
+        self.assertEqual(self.client.get(reverse('plans:product_create')).status_code, 403)
+
+    def test_only_own_clients(self):
+        self.grant(all_clients=False)
+        self.assertEqual(len(self.api.get('/api/v1/trainer/clients/').json()), 0)
+        self.assertEqual(self.api.get(self.base).status_code, 404)
+        self.a.profile.trainer = self.coach
+        self.a.profile.save()
+        self.assertEqual(self.api.get(self.base).status_code, 200)
+
+    def test_manager_changes_permissions(self):
+        url = f'/api/v1/trainer/team/{self.coach.pk}/'
+        res = self.admin.patch(url, {'permissions': {'bonos': True, 'products': False}}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual((res.json()['permissions']['bonos'], res.json()['permissions']['products']), (True, False))
+        self.assertEqual(self.admin.patch(url, {'permissions': {'volar': True}}, format='json').status_code, 400)
+        res = self.admin.post('/api/v1/trainer/team/', {
+            'first_name': 'Sebas', 'email': 's@x.com', 'permissions': {'add_clients': True}}, format='json')
+        self.assertTrue(User.objects.get(email='s@x.com').perm_add_clients)
+
+    def test_role_and_permissions_from_the_web(self):
+        self.client.force_login(self.a.trainer)
+        url = reverse('center:team_role', args=[self.coach.pk])
+        self.assertContains(self.client.get(url), 'Entrena y administra')
+        res = self.client.post(url, {'role': 'trainer', 'perm_add_clients': 'on', 'perm_all_clients': 'on'})
+        self.assertRedirects(res, reverse('center:team'))
+        self.coach.refresh_from_db()
+        self.assertEqual((self.coach.perm_add_clients, self.coach.perm_products, self.coach.is_manager),
+                         (True, False, False))
+        self.client.post(url, {'role': 'admin'})
+        self.coach.refresh_from_db()
+        self.assertTrue(self.coach.is_manager)
+        res = self.client.post(reverse('center:team_add'), {
+            'first_name': 'Sebas', 'email': 'sebas@x.com', 'role': 'trainer', 'perm_bonos': 'on'})
+        sebas = User.objects.get(email='sebas@x.com')
+        self.assertEqual((sebas.perm_bonos, sebas.perm_add_clients, sebas.is_center_admin), (True, False, False))
+
     def test_team_and_branding_from_the_web(self):
         self.client.force_login(self.a.trainer)
         self.assertContains(self.client.get(reverse('center:team')), 'Marta')
