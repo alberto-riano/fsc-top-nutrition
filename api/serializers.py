@@ -55,6 +55,7 @@ class UserSerializer(serializers.ModelSerializer):
     is_manager = serializers.ReadOnlyField()
     permissions = serializers.ReadOnlyField()
     warn_weak_password = serializers.ReadOnlyField()
+    needs_questionnaire = serializers.SerializerMethodField()
     consent = serializers.SerializerMethodField()
     center = CenterSerializer(read_only=True)
 
@@ -62,8 +63,12 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
                   'display_name', 'is_trainer', 'is_manager', 'permissions', 'center', 'consent',
-                  'password_weak', 'warn_weak_password')
+                  'password_weak', 'warn_weak_password', 'needs_questionnaire')
         read_only_fields = ('password_weak',)
+
+    def get_needs_questionnaire(self, obj):
+        profile = getattr(obj, 'client_profile', None) if obj.is_client else None
+        return bool(profile and profile.needs_questionnaire)
 
     def get_consent(self, obj):
         """Solo a los clientes: lo que se les pide y si ya lo dieron."""
@@ -240,7 +245,12 @@ class EnduranceTestTypeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EnduranceTestType
-        fields = ('id', 'name', 'unit', 'unit_short', 'lower_is_better')
+        fields = ('id', 'name', 'unit', 'unit_short', 'lower_is_better', 'description', 'own')
+
+    own = serializers.SerializerMethodField()
+
+    def get_own(self, obj):
+        return obj.center_id is not None
 
 
 def _not_in_future(value):

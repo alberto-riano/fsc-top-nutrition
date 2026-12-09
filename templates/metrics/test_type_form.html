@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Nueva prueba{% else %}{{ test.name }}{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}{% if is_create %}Nueva prueba{% else %}Editar prueba{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+    <form method="post" class="card p-6 space-y-5">
+        {% csrf_token %}
+        <div>
+            <label for="{{ form.name.id_for_label }}" class="label">{{ form.name.label }}</label>
+            {{ form.name }}
+            {% for e in form.name.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+        </div>
+
+        <fieldset>
+            <legend class="label">{{ form.unit.label }}</legend>
+            <div class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {% for choice in form.unit %}
+                <label class="relative flex cursor-pointer flex-col rounded-xl border border-surface-border p-3 hover:bg-surface-secondary has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                    <span class="sr-only">{{ choice.tag }}</span>
+                    <span class="font-bold text-gray-900">{{ choice.choice_label }}</span>
+                    <span class="text-xs text-gray-500">{% cycle 'Plancha, isométricos, sprint' 'Flexiones, dominadas' 'Saltos' 'Salto horizontal, distancias' 'Fuerza con dinamómetro' %}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% for e in form.unit.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+        </fieldset>
+
+        <label class="flex items-start gap-3 text-sm text-gray-700">{{ form.lower_is_better }}<span>{{ form.lower_is_better.label }}</span></label>
+
+        <div>
+            <label for="{{ form.description.id_for_label }}" class="label">{{ form.description.label }} <span class="font-normal text-gray-400">(opcional)</span></label>
+            {{ form.description }}
+            <p class="mt-1 text-xs text-gray-500">{{ form.description.help_text }}</p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+            <a href="{% url 'metrics:test_types' %}" class="btn-ghost">Cancelar</a>
+            <button type="submit" class="btn-primary">{% if is_create %}Crear prueba{% else %}Guardar{% endif %}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

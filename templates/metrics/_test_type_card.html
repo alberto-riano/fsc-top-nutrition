@@ -1,0 +1,14 @@
+<li class="card flex items-start gap-3 p-4">
+    <span class="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 px-2 text-sm font-extrabold text-brand-700">{{ t.unit_short }}</span>
+    <div class="min-w-0 flex-1">
+        <p class="font-bold text-gray-900">{{ t.name }}</p>
+        <p class="text-sm text-gray-500">{{ t.get_unit_display }}{% if t.lower_is_better %} · menos es mejor{% endif %} · {% if t.uses %}{{ t.uses }} resultado{{ t.uses|pluralize }}{% else %}sin usar{% endif %}</p>
+        {% if t.description %}<p class="mt-1 text-sm text-gray-600">{{ t.description }}</p>{% endif %}
+    </div>
+    {% if editable %}
+    <div class="flex shrink-0 items-center">
+        <a href="{% url 'metrics:test_type_edit' t.pk %}" class="btn-ghost !px-2">Editar</a>
+        {% if not t.uses %}<form method="post" action="{% url 'metrics:test_type_delete' t.pk %}" data-confirm="¿Eliminar «{{ t.name }}»?" data-confirm-label="Eliminar">{% csrf_token %}<button class="btn-ghost !px-2 hover:!text-red-600">Eliminar</button></form>{% endif %}
+    </div>
+    {% endif %}
+</li>

@@ -1,30 +1,83 @@
 {% extends "base.html" %}
 {% block title %}Invitación · {{ SITE_NAME }}{% endblock %}
-{% block page_title %}Enlace de invitación{% endblock %}
+{% block page_title %}{% if fresh %}Alta completada{% else %}Invitación{% endif %}{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto">
-    <div class="card p-6" x-data="{ copied: false }">
-        <h2 class="section-title mb-1">Invitar a {{ client.full_name }}</h2>
-        <p class="text-sm text-gray-500 mb-4">
-            Comparte este enlace con el cliente (WhatsApp, email...). Al abrirlo, establecerá su
-            contraseña y su cuenta quedará activa. El enlace es de un solo uso.
+<div class="max-w-xl mx-auto space-y-5" x-data="{ copied: '', copy(text, what) { navigator.clipboard.writeText(text); this.copied = what; setTimeout(() => this.copied = '', 2200) } }">
+    <div class="text-center pt-2">
+        <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/30">
+            {% if fresh %}
+            <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            {% else %}
+            <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+            {% endif %}
+        </div>
+        <h2 class="mt-4 text-2xl font-extrabold text-gray-900">
+            {% if fresh %}¡{{ client.user.first_name|default:client.full_name }} ya tiene su cuenta!{% else %}Invitar a {{ client.full_name }}{% endif %}
+        </h2>
+        <p class="mt-1 text-sm text-gray-500">
+            {% if fresh %}Mándale este mensaje por WhatsApp: con un solo enlace elige su contraseña y descarga la app.
+            {% elif not client.user.has_usable_password %}Todavía no ha activado su cuenta. Con este enlace elige su contraseña.
+            {% else %}Ya tiene la cuenta activa. Si ha olvidado la contraseña, con este enlace pone una nueva.{% endif %}
         </p>
-        <div class="flex gap-2">
-            <input type="text" readonly value="{{ invite_url }}" x-ref="link" class="input flex-1 text-xs">
-            <button type="button" class="btn-primary"
-                    @click="navigator.clipboard.writeText($refs.link.value); copied = true; setTimeout(() => copied = false, 2000)">
-                <span x-show="!copied">Copiar</span>
-                <span x-show="copied" x-cloak>¡Copiado!</span>
-            </button>
+    </div>
+
+    <div class="card divide-y divide-surface-border px-5">
+        <div class="flex items-center justify-between gap-3 py-3 text-sm">
+            <span class="text-gray-500">{% if client.user.has_email %}Email{% else %}Usuario{% endif %}</span>
+            <span class="font-bold text-gray-900 truncate">{{ client.user.email }}</span>
         </div>
-        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-secondary mt-3 w-full">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-1.9-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.1.2 2.2 3.3 5.3 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
-            Enviar por WhatsApp
+        <div class="flex items-center justify-between gap-3 py-3 text-sm">
+            <span class="text-gray-500">WhatsApp</span>
+            <span class="font-semibold {% if client.user.phone %}text-gray-900{% else %}text-gray-400{% endif %}">{{ client.user.phone|default:"Sin teléfono: elegirás el contacto" }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-3 text-sm">
+            <span class="text-gray-500">El enlace vale</span>
+            <span class="font-semibold text-gray-900">{{ expires_in_days }} día{{ expires_in_days|pluralize }}</span>
+        </div>
+    </div>
+
+    <div>
+        <p class="mb-2 text-xs font-extrabold uppercase tracking-wide text-gray-400">Le llegará este mensaje</p>
+        <div class="rounded-2xl bg-[#efe7de] p-4">
+            <div class="ml-auto max-w-[92%] rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-4 py-3 text-[15px] leading-relaxed text-gray-900 shadow-sm whitespace-pre-line break-words">{{ message|urlize }}</div>
+        </div>
+    </div>
+
+    <div class="space-y-2">
+        <button type="button" class="btn-primary w-full !py-3 text-base" @click="copy($refs.message.value, 'message')">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span x-show="copied !== 'message'">Copiar mensaje</span>
+            <span x-show="copied === 'message'" x-cloak>¡Copiado! Pégalo en WhatsApp</span>
+        </button>
+        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn-secondary w-full !py-3 text-base">
+            <svg class="w-5 h-5 text-[#25d366]" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-1.9-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.1.2 2.2 3.3 5.3 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
+            Abrir WhatsApp con el mensaje
         </a>
-        <div class="mt-6 flex justify-end">
-            <a href="{% url 'clients:detail' client.pk %}" class="btn-ghost">Volver a la ficha</a>
-        </div>
+        <button type="button" class="btn-ghost w-full text-sm" @click="copy($refs.link.value, 'link')">
+            <span x-show="copied !== 'link'">Copiar solo el enlace</span>
+            <span x-show="copied === 'link'" x-cloak>¡Enlace copiado!</span>
+        </button>
+        <textarea x-ref="message" class="hidden" readonly>{{ message }}</textarea>
+        <input type="hidden" x-ref="link" value="{{ invite_url }}">
+    </div>
+
+    {% if fresh %}
+    <div>
+        <p class="mb-2 text-xs font-extrabold uppercase tracking-wide text-gray-400">Siguiente paso</p>
+        <a href="{% url 'bonos:create' client.pk %}" class="card flex items-center gap-4 p-4 hover:bg-surface-secondary transition-colors">
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">{% include "components/icon.html" with name="ticket" %}</span>
+            <span class="flex-1">
+                <span class="block font-bold text-gray-900">Crear su primer bono</span>
+                <span class="block text-sm text-gray-500">Para poder marcarle sesiones.</span>
+            </span>
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+    </div>
+    {% endif %}
+
+    <div class="flex justify-center pb-4">
+        <a href="{% url 'clients:detail' client.pk %}" class="btn-ghost">{% if fresh %}Ir a su ficha{% else %}Volver a la ficha{% endif %}</a>
     </div>
 </div>
 {% endblock %}

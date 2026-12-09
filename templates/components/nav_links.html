@@ -2,7 +2,7 @@
 {% with app=request.resolver_match.app_name url=request.resolver_match.url_name profile=user.client_profile %}
 {% if user.is_trainer %}
     <a href="{% url 'dashboard:home' %}"
-       class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if app == 'dashboard' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
+       class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if app == 'dashboard' and url == 'home' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         Panel
     </a>
@@ -10,6 +10,11 @@
        class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if app == 'clients' and url != 'create' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
         Clientes
+    </a>
+    <a href="{% url 'dashboard:calendar' %}"
+       class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if url == 'calendar' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
+        {% include "components/icon.html" with name="calendar" %}
+        Calendario
     </a>
     {% if user.can_add_clients %}
     <a href="{% url 'clients:create' %}"
@@ -22,6 +27,11 @@
        class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if app == 'plans' and 'product' in url %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
         {% include "components/icon.html" with name="bag" %}
         Productos
+    </a>
+    <a href="{% url 'metrics:test_types' %}"
+       class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if app == 'metrics' and 'test_type' in url %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
+        {% include "components/icon.html" with name="bolt" %}
+        Pruebas
     </a>
     {% if user.is_manager %}
     <a href="{% url 'center:team' %}"
@@ -48,6 +58,13 @@
         {% include "components/icon.html" with name="ticket" %}
         Mis bonos
     </a>
+    {% if profile.is_football %}
+    <a href="{% url 'dashboard:my_questionnaire' %}"
+       class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if url == 'my_questionnaire' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">
+        {% include "components/icon.html" with name="document" %}
+        Mi cuestionario
+    </a>
+    {% endif %}
     {% if profile.shows_plans %}
     <a href="{% url 'dashboard:my_plans' %}"
        class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if url == 'my_plans' %}bg-brand-500/10 text-brand-300{% else %}text-gray-400 hover:bg-white/5 hover:text-white{% endif %}">

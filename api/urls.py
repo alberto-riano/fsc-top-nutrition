@@ -14,6 +14,7 @@ urlpatterns = [
     path('me/consent/', views.ConsentView.as_view(), name='consent'),
     path('me/password/', views.PasswordView.as_view(), name='password'),
     path('me/password/warned/', views.WeakPasswordWarnedView.as_view(), name='password-warned'),
+    path('me/questionnaire/', views.MyQuestionnaireView.as_view(), name='my-questionnaire'),
     path('me/delete/', views.AccountDeleteView.as_view(), name='account-delete'),
 
     path('bonos/', views.BonoListView.as_view(), name='bonos'),
@@ -30,6 +31,9 @@ urlpatterns = [
     path('trainer/clients/<uuid:client_pk>/', views.TrainerClientDetailView.as_view(), name='trainer-client-detail'),
     path('trainer/clients/<uuid:client_pk>/invite/', views.TrainerClientInviteView.as_view(), name='trainer-client-invite'),
     path('trainer/usernames/check/', views.TrainerUsernameCheckView.as_view(), name='trainer-username-check'),
+    path('trainer/calendar/', views.TrainerCalendarView.as_view(), name='trainer-calendar'),
+    path('trainer/test-types/', views.TrainerTestTypesView.as_view(), name='trainer-test-types'),
+    path('trainer/test-types/<uuid:pk>/', views.TrainerTestTypeView.as_view(), name='trainer-test-type'),
     path('trainer/catalog/', views.TrainerCatalogView.as_view(), name='trainer-catalog'),
     path('trainer/clients/<uuid:client_pk>/bonos/', views.TrainerBonoListView.as_view(), name='trainer-bonos'),
     path('trainer/clients/<uuid:client_pk>/sessions/mark/', views.TrainerMarkSessionView.as_view(), name='trainer-mark-session'),

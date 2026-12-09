@@ -103,6 +103,16 @@ class ClientProfile(models.Model):
         return self.profile_type == self.PROFILE_FUTBOLISTA
 
     @property
+    def needs_questionnaire(self):
+        """Futbolista que aún no ha rellenado su cuestionario inicial."""
+        if not self.is_football:
+            return False
+        try:
+            return self.questionnaire.completed_at is None
+        except PlayerQuestionnaire.DoesNotExist:
+            return True
+
+    @property
     def shows_body_composition(self):
         return self.profile_type in (self.PROFILE_COMPLETO, self.PROFILE_BASICO)
 
@@ -282,6 +292,9 @@ class PlayerQuestionnaire(models.Model):
     parent_notes = models.TextField(
         'Algo importante que debamos saber (salud, hábitos, rendimiento, comportamiento, estudios...)',
         blank=True)
+
+    # Cuándo se dio por rellenado (lo envía el jugador o lo guarda el entrenador).
+    completed_at = models.DateTimeField('Rellenado', null=True, blank=True)
 
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)

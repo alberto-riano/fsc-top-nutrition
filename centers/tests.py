@@ -695,3 +695,90 @@ class OpenStatusTests(SimpleTestCase):
                                     (28, 12, 'Cerrado · abre el lunes a las 10:30')):
             self.assertEqual(status(hours, datetime(2026, 11, day, hour))['label'], expected)
         self.assertIsNone(status([], datetime(2026, 11, 30)))
+
+
+class DemoFeedbackTests(CenterTestCase):
+    """Invitación de un solo enlace, cuestionario del futbolista, pruebas y calendario."""
+
+    def test_new_client_without_password_goes_straight_to_the_invite(self):
+        self.client.force_login(self.a.trainer)
+        res = self.client.post(reverse('clients:create'), {
+            'first_name': 'Ana', 'last_name': 'Ruiz', 'email': 'ana@x.com', 'phone': '600111222',
+            'profile_type': 'completo', 'start_date': '2026-12-09'})
+        ana = ClientProfile.objects.get(user__email='ana@x.com')
+        self.assertRedirects(res, reverse('clients:invite_link', args=[ana.pk]) + '?nuevo=1')
+        html = self.client.get(res.url).content.decode()
+        self.assertIn('¡Ana ya tiene su cuenta!', html)
+        self.assertIn('Copiar mensaje', html)
+        self.assertIn('elegir tu contraseña y descargar la app', html)
+
+    def test_invite_leads_to_the_app_download(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        user = self.a.client_user
+        user.set_unusable_password()
+        user.save()
+        url = reverse('accounts:accept_invite', args=[
+            urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)])
+        res = self.client.post(url, {'new_password1': 'Cl4ve-segura!', 'new_password2': 'Cl4ve-segura!',
+                                     'health_consent': 'on'})
+        self.assertRedirects(res, reverse('accounts:welcome'))
+        self.assertContains(self.client.get(res.url), 'Tu cuenta ya está activa')
+
+    def test_football_player_fills_the_questionnaire_first(self):
+        profile = self.a.profile
+        profile.profile_type = 'futbolista'
+        profile.save()
+        self.client.force_login(self.a.client_user)
+        self.assertRedirects(self.client.get(reverse('dashboard:home')), reverse('dashboard:my_questionnaire'))
+        api = self.a.api(self.a.client_user)
+        self.assertTrue(api.get('/api/v1/me/').json()['needs_questionnaire'])
+        data = api.get('/api/v1/me/questionnaire/').json()
+        self.assertTrue(data['first_time'])
+        fields = {f['name']: f for s in data['sections'] for f in s['fields']}
+        self.assertEqual(fields['dominant_foot']['kind'], 'choice')
+        self.assertEqual(fields['goal_faster']['kind'], 'bool')
+        self.assertEqual(fields['wake_time']['kind'], 'time')
+        res = api.put('/api/v1/me/questionnaire/', {'answers': {
+            'team': 'Alevín A', 'dominant_foot': 'izquierdo', 'wake_time': '07:30', 'height_cm': '150',
+            'goal_faster': True, 'sleep_hours': None}}, format='json')
+        self.assertEqual(res.status_code, 204, res.content)
+        q = PlayerQuestionnaire.objects.get(client=profile)
+        self.assertEqual((q.team, q.dominant_foot, q.height_cm, q.goal_faster), ('Alevín A', 'izquierdo', 150, True))
+        self.a.client_user.refresh_from_db()  # como en una petición nueva
+        self.assertFalse(api.get('/api/v1/me/').json()['needs_questionnaire'])
+        self.assertEqual(self.client.get(reverse('dashboard:home')).status_code, 200)
+        # Los que no son futbolistas no tienen cuestionario.
+        self.assertEqual(self.b.api(self.b.client_user).get('/api/v1/me/questionnaire/').status_code, 404)
+
+    def test_trainer_manages_physical_tests(self):
+        api = self.a.api()
+        res = api.post('/api/v1/trainer/test-types/', {'name': 'CMJ', 'unit': 'centimetros'}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual((res.json()['unit_short'], res.json()['own']), ('cm', True))
+        self.assertEqual(api.post('/api/v1/trainer/test-types/', {'name': 'plancha', 'unit': 'segundos'},
+                                  format='json').status_code, 400)  # ya existe la común
+        data = api.get('/api/v1/trainer/test-types/').json()
+        names = {t['name'] for t in data['tests']}
+        self.assertIn('CMJ', names)
+        self.assertNotIn(cmj := res.json()['id'], {t['id'] for t in self.b.api().get('/api/v1/trainer/test-types/').json()['tests']})
+        self.assertIn('kilos', {u['value'] for u in data['units']})
+        self.assertEqual(api.patch(f'/api/v1/trainer/test-types/{cmj}/', {'lower_is_better': True},
+                                   format='json').json()['lower_is_better'], True)
+        self.assertEqual(self.b.api().delete(f'/api/v1/trainer/test-types/{cmj}/').status_code, 404)
+        self.assertEqual(api.delete(f'/api/v1/trainer/test-types/{self.a.test_type.pk}/').status_code, 400)  # con resultados
+        self.assertEqual(api.delete(f'/api/v1/trainer/test-types/{cmj}/').status_code, 204)
+        # En la web
+        self.client.force_login(self.a.trainer)
+        self.client.post(reverse('metrics:test_type_create'), {'name': 'Salto horizontal', 'unit': 'centimetros'})
+        self.assertContains(self.client.get(reverse('metrics:test_types')), 'Salto horizontal')
+
+    def test_calendar_shows_the_center_sessions(self):
+        sessions = self.a.api().get('/api/v1/trainer/calendar/').json()['sessions']
+        self.assertEqual([s['clients'][0]['name'] for s in sessions], [self.a.profile.full_name])
+        self.client.force_login(self.a.trainer)
+        html = self.client.get(reverse('dashboard:calendar')).content.decode()
+        self.assertIn(self.a.profile.full_name, html)
+        self.assertNotIn(self.b.profile.full_name, html)
+        self.assertEqual(self.a.api().get('/api/v1/trainer/calendar/?month=2020-01').json()['sessions'], [])

@@ -11,6 +11,10 @@ urlpatterns = [
     path('fuerza/<uuid:pk>/borrar/', views.pr_delete, name='pr_delete'),
     path('cliente/<uuid:client_pk>/test/nuevo/', views.test_create, name='test_create'),
     path('test/<uuid:pk>/borrar/', views.test_delete, name='test_delete'),
+    path('pruebas/', views.test_type_list, name='test_types'),
+    path('pruebas/nueva/', views.test_type_create, name='test_type_create'),
+    path('pruebas/<uuid:pk>/', views.test_type_edit, name='test_type_edit'),
+    path('pruebas/<uuid:pk>/borrar/', views.test_type_delete, name='test_type_delete'),
     path('cliente/<uuid:client_pk>/perimetros/nuevos/', views.circumference_create, name='circumference_create'),
     path('perimetros/<uuid:pk>/borrar/', views.circumference_delete, name='circumference_delete'),
 ]

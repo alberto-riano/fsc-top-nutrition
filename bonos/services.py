@@ -52,3 +52,45 @@ def register_sessions(trainer, clients, *, notes='', date=None):
             bono=bono, date=date, session_type=bono.bono_type, notes=notes, trainer=trainer, group=group)
         for _, bono in bonos
     ]
+
+
+def month_bounds(year, month):
+    """Primer instante del mes y del siguiente, en la zona horaria local."""
+    from datetime import datetime
+    tz = timezone.get_current_timezone()
+    start = timezone.make_aware(datetime(year, month, 1), tz)
+    end = timezone.make_aware(datetime(year + (month == 12), month % 12 + 1, 1), tz)
+    return start, end
+
+
+def center_calendar(user, year, month, trainer_id=None):
+    """
+    Sesiones del mes que `user` puede ver (todas las del centro, o solo las de
+    sus clientes si no tiene ese permiso). Las de un mismo grupo salen juntas.
+    Devuelve una lista ordenada de dicts listos para JSON.
+    """
+    start, end = month_bounds(year, month)
+    sessions = (Session.objects.for_user(user).filter(date__gte=start, date__lt=end)
+                .select_related('bono__client__user', 'trainer').order_by('date'))
+    if trainer_id:
+        sessions = sessions.filter(trainer_id=trainer_id)
+    entries = {}
+    for s in sessions:
+        key = s.group or s.pk
+        local = timezone.localtime(s.date)
+        client = s.bono.client
+        entry = entries.get(key)
+        if entry is None:
+            entry = entries[key] = {
+                'id': str(s.pk),
+                'date': local.date().isoformat(),
+                'time': local.strftime('%H:%M'),
+                'type': s.session_type,
+                'type_label': s.get_session_type_display(),
+                'trainer': (s.trainer.first_name or s.trainer.get_full_name()) if s.trainer else '',
+                'trainer_id': str(s.trainer_id) if s.trainer_id else None,
+                'notes': s.notes,
+                'clients': [],
+            }
+        entry['clients'].append({'id': str(client.pk), 'name': client.full_name})
+    return list(entries.values())

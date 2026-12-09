@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Pruebas físicas · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}Pruebas físicas{% endblock %}
+{% block header_actions %}
+<a href="{% url 'metrics:test_type_create' %}" class="btn-primary">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    <span class="sr-only sm:not-sr-only">Nueva prueba</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+    <p class="text-sm text-gray-500">Las pruebas que haces a tus clientes: saltos, plancha, sentadilla isométrica, sprints… Cada una con su unidad, y en la ficha del cliente se ve cómo evoluciona.</p>
+
+    <section>
+        <h2 class="section-title mb-3">De tu centro</h2>
+        {% if own %}
+        <ul class="grid gap-3 sm:grid-cols-2">
+            {% for t in own %}{% include "metrics/_test_type_card.html" with editable=True %}{% endfor %}
+        </ul>
+        {% else %}
+        <div class="card p-8 text-center">
+            <p class="font-semibold text-gray-900">Aún no has creado ninguna</p>
+            <p class="mt-1 text-sm text-gray-500">Por ejemplo «Salto con contramovimiento (CMJ)» en centímetros o «Sentadilla isométrica» en segundos.</p>
+            <a href="{% url 'metrics:test_type_create' %}" class="btn-primary mt-4">Crear la primera</a>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if common %}
+    <section>
+        <h2 class="section-title mb-1">Incluidas en {{ SITE_NAME }}</h2>
+        <p class="mb-3 text-sm text-gray-500">Disponibles para todos los centros.</p>
+        <ul class="grid gap-3 sm:grid-cols-2">
+            {% for t in common %}{% include "metrics/_test_type_card.html" with editable=False %}{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -8,6 +8,7 @@
         <form method="post" class="space-y-4">
             {% csrf_token %}
             {% include 'components/form_fields.html' %}
+            <p class="text-sm text-gray-500">¿No está la prueba que buscas? <a href="{% url 'metrics:test_type_create' %}?volver={{ request.path|urlencode }}" class="font-semibold text-brand-700 hover:underline">Créala</a></p>
             <div class="pt-2 flex justify-end gap-2">
                 <a href="{% url 'clients:detail' client.pk %}?tab=metricas" class="btn-ghost">Cancelar</a>
                 <button type="submit" class="btn-primary">Guardar</button>

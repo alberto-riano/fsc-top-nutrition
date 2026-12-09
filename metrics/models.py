@@ -165,11 +165,16 @@ class EnduranceTestType(models.Model):
     UNIT_SECONDS = 'segundos'
     UNIT_REPS = 'repeticiones'
     UNIT_METERS = 'metros'
+    UNIT_CM = 'centimetros'
+    UNIT_KG = 'kilos'
     UNIT_CHOICES = [
         (UNIT_SECONDS, 'Segundos'),
         (UNIT_REPS, 'Repeticiones'),
+        (UNIT_CM, 'Centímetros'),
         (UNIT_METERS, 'Metros'),
+        (UNIT_KG, 'Kilos'),
     ]
+    UNIT_SHORT = {UNIT_SECONDS: 's', UNIT_REPS: 'reps', UNIT_CM: 'cm', UNIT_METERS: 'm', UNIT_KG: 'kg'}
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     center = models.ForeignKey(
@@ -181,8 +186,11 @@ class EnduranceTestType(models.Model):
         verbose_name='Centro',
         help_text='Vacío = común a todos los centros.',
     )
-    name = models.CharField('Test', max_length=80)
-    unit = models.CharField('Unidad', max_length=20, choices=UNIT_CHOICES, default=UNIT_SECONDS)
+    name = models.CharField('Prueba', max_length=80)
+    unit = models.CharField('Se mide en', max_length=20, choices=UNIT_CHOICES, default=UNIT_SECONDS)
+    description = models.CharField(
+        'Cómo se hace', max_length=255, blank=True,
+        help_text='Para que todo el equipo la haga igual.')
     # Para segundos/metros/reps a veces "más" es mejor y a veces "menos" (sprint).
     lower_is_better = models.BooleanField('Menos es mejor', default=False)
     order = models.PositiveIntegerField('Orden', default=0)
@@ -204,7 +212,7 @@ class EnduranceTestType(models.Model):
 
     @property
     def unit_short(self):
-        return {'segundos': 's', 'repeticiones': 'reps', 'metros': 'm'}.get(self.unit, self.unit)
+        return self.UNIT_SHORT.get(self.unit, self.unit)
 
 
 class EnduranceTest(models.Model):

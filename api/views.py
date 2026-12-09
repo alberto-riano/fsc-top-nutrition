@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count
 from rest_framework import generics, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -14,12 +14,15 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from accounts import consent
 from accounts.deletion import delete_account, is_last_manager
 from bonos.models import Bono
-from bonos.services import NoSessionsLeft, register_sessions
-from clients.models import ClientProfile
+from bonos.services import NoSessionsLeft, center_calendar, register_sessions
+from clients import questionnaire as questionnaire_service
+from clients.forms import PlayerQuestionnaireForm
+from clients.models import ClientProfile, PlayerQuestionnaire
 from clients.services import build_invite, suggest_username
 from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
+from metrics.forms import TestTypeForm
 from plans.models import Plan, Product
 from plans.services import remove_product
 
@@ -133,6 +136,36 @@ class WeakPasswordWarnedView(APIView):
 
     def post(self, request):
         request.user.mark_weak_password_warned()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MyQuestionnaireView(APIView):
+    """
+    Cuestionario inicial del futbolista, que rellena él (o sus padres) la
+    primera vez que entra en la app. GET da las secciones con sus campos y
+    valores; PUT con `answers` lo guarda y lo da por rellenado.
+    """
+
+    def _questionnaire(self, request):
+        profile = getattr(request.user, 'client_profile', None) if request.user.is_client else None
+        if profile is None or not profile.is_football:
+            raise NotFound('Solo los futbolistas tienen cuestionario.')
+        return PlayerQuestionnaire.objects.get_or_create(client=profile)[0]
+
+    def get(self, request):
+        questionnaire = self._questionnaire(request)
+        form = PlayerQuestionnaireForm(instance=questionnaire)
+        return Response({'first_time': questionnaire.completed_at is None,
+                         'sections': questionnaire_service.schema(form)})
+
+    def put(self, request):
+        questionnaire = self._questionnaire(request)
+        answers = request.data.get('answers') or {}
+        data = {k: ('' if v is None else v) for k, v in answers.items()}
+        form = PlayerQuestionnaireForm(data, instance=questionnaire)
+        if not form.is_valid():
+            raise ValidationError({k: [str(e) for e in v] for k, v in form.errors.items()})
+        questionnaire_service.save(form)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -458,6 +491,77 @@ class TrainerUsernameCheckView(APIView):
             return Response({'available': False, 'suggestion': ''})
         suggestion = suggest_username(username)
         return Response({'available': suggestion == username, 'suggestion': suggestion})
+
+
+class TrainerTestTypesView(APIView):
+    """
+    Catálogo de pruebas físicas del centro: las comunes de la plataforma más
+    las que crea el centro (saltos, isométricos...). Cualquier entrenador
+    puede añadirlas.
+    """
+
+    permission_classes = [IsTrainer]
+
+    def _data(self, test):
+        data = EnduranceTestTypeSerializer(test).data
+        data['uses'] = test.results.count()
+        return data
+
+    def get(self, request):
+        tests = EnduranceTestType.objects.for_user(request.user).annotate(uses=Count('results'))
+        return Response({
+            'tests': [{**EnduranceTestTypeSerializer(t).data, 'uses': t.uses} for t in tests],
+            'units': [{'value': v, 'label': l, 'short': EnduranceTestType.UNIT_SHORT[v]}
+                      for v, l in EnduranceTestType.UNIT_CHOICES],
+        })
+
+    def post(self, request):
+        form = TestTypeForm(request.data, center=request.user.center)
+        if not form.is_valid():
+            raise ValidationError({k: [str(e) for e in v] for k, v in form.errors.items()})
+        return Response(self._data(form.save()), status=status.HTTP_201_CREATED)
+
+
+class TrainerTestTypeView(APIView):
+    """Editar o borrar una prueba del propio centro (las comunes no)."""
+
+    permission_classes = [IsTrainer]
+
+    def _test(self, request, pk):
+        test = EnduranceTestType.objects.filter(center=request.user.center, pk=pk).first()
+        if test is None:
+            raise NotFound('Esa prueba no es de tu centro.')
+        return test
+
+    def patch(self, request, pk):
+        test = self._test(request, pk)
+        data = {f: request.data.get(f, getattr(test, f)) for f in ('name', 'unit', 'lower_is_better', 'description')}
+        form = TestTypeForm(data, instance=test)
+        if not form.is_valid():
+            raise ValidationError({k: [str(e) for e in v] for k, v in form.errors.items()})
+        return Response(TrainerTestTypesView()._data(form.save()))
+
+    def delete(self, request, pk):
+        test = self._test(request, pk)
+        if test.results.exists():
+            raise ValidationError({'detail': 'Tiene resultados apuntados: bórralos antes desde las fichas.'})
+        test.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TrainerCalendarView(APIView):
+    """Sesiones de un mes (`?month=AAAA-MM`, opcional `trainer`), agrupadas."""
+
+    permission_classes = [IsTrainer]
+
+    def get(self, request):
+        from dashboard.views import _month_param
+        year, month = _month_param(request.query_params.get('month'))
+        trainer = request.query_params.get('trainer') or None
+        if trainer and not request.user.center.users.filter(pk=trainer).exists():
+            trainer = None
+        return Response({'month': f'{year}-{month:02d}',
+                         'sessions': center_calendar(request.user, year, month, trainer)})
 
 
 class TrainerCatalogView(APIView):

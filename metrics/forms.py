@@ -1,4 +1,5 @@
 from django import forms
+from django.db import models
 
 from .body_map import POINTS
 from .models import (
@@ -73,3 +74,32 @@ class CircumferenceMeasurementForm(forms.ModelForm):
                            'text-xs font-bold text-gray-900 placeholder:text-gray-400 '
                            'focus:ring-0 focus:outline-none'),
             })
+
+
+class TestTypeForm(forms.ModelForm):
+    """Una prueba física del catálogo del centro (saltos, plancha, isométricos...)."""
+
+    class Meta:
+        model = EnduranceTestType
+        fields = ['name', 'unit', 'lower_is_better', 'description']
+        widgets = {'unit': forms.RadioSelect}
+        labels = {'lower_is_better': 'Menos es mejor (p. ej. un sprint: cuanto menos tiempo, mejor)'}
+
+    def __init__(self, *args, center=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.center = center or self.instance.center
+        self.fields['name'].widget.attrs.update({'placeholder': 'p. ej. Salto con contramovimiento (CMJ)', 'class': INPUT})
+        self.fields['description'].widget.attrs.update({'placeholder': 'p. ej. 3 intentos, se apunta el mejor', 'class': INPUT})
+        self.fields['lower_is_better'].widget.attrs['class'] = 'h-4 w-4 rounded border-gray-300 text-brand-600'
+
+    def clean_name(self):
+        name = ' '.join(self.cleaned_data['name'].split())
+        taken = EnduranceTestType.objects.filter(name__iexact=name).filter(
+            models.Q(center=self.center) | models.Q(center__isnull=True)).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError('Ya hay una prueba con ese nombre.')
+        return name
+
+    def save(self, commit=True):
+        self.instance.center = self.center
+        return super().save(commit)

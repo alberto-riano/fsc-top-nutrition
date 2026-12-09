@@ -13,13 +13,20 @@
 <body class="font-sans antialiased">
 <main class="hero !rounded-none flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center">
     <img src="{% static 'img/brand/icon-192.png' %}" alt="" class="h-24 w-24 rounded-[1.6rem] ring-1 ring-white/10">
+    {% if welcome_user %}
+    <p class="mt-5 inline-flex items-center gap-2 rounded-full bg-brand-300/15 px-3 py-1 text-sm font-semibold text-brand-300">✓ Tu cuenta ya está activa</p>
+    <h1 class="mt-3 text-3xl font-extrabold">¡Ya casi está{% if welcome_user.first_name %}, {{ welcome_user.first_name }}{% endif %}!</h1>
+    <p class="mt-2 max-w-sm text-white/70">Descarga la app y entra con tu {% if welcome_user.has_email %}email{% else %}usuario{% endif %} y la contraseña que acabas de elegir.</p>
+    <p class="mt-4 rounded-xl bg-white/10 px-4 py-2.5 text-base">{% if welcome_user.has_email %}Email{% else %}Usuario{% endif %}: <strong class="font-bold">{{ welcome_user.email }}</strong></p>
+    {% else %}
     <h1 class="mt-5 text-4xl font-extrabold">{{ SITE_NAME }}</h1>
     <p class="mt-2 max-w-sm text-white/70">Tu entrenamiento, tu progreso y tu plan, en el móvil.</p>
+    {% endif %}
     <div class="mt-8 w-full max-w-xs space-y-3">
         {% if ios_url %}<a href="{{ ios_url }}" class="flex min-h-12 items-center justify-center rounded-xl bg-brand-300 px-4 font-bold text-[#06121e] hover:opacity-90">Descargar para iPhone</a>{% endif %}
         {% if android_url %}<a href="{{ android_url }}" class="flex min-h-12 items-center justify-center rounded-xl bg-brand-300 px-4 font-bold text-[#06121e] hover:opacity-90">Descargar para Android</a>{% endif %}
         {% if not ios_url and not android_url %}<p class="rounded-xl bg-white/10 px-4 py-3 text-sm">La app llega muy pronto a la App Store. Mientras, tienes lo mismo en la web.</p>{% endif %}
-        <a href="{% url 'accounts:login' %}" class="flex min-h-12 items-center justify-center rounded-xl border border-white/20 px-4 font-semibold hover:bg-white/10">Entrar desde la web</a>
+        <a href="{% if welcome_user %}{% url 'dashboard:home' %}{% else %}{% url 'accounts:login' %}{% endif %}" class="flex min-h-12 items-center justify-center rounded-xl border border-white/20 px-4 font-semibold hover:bg-white/10">Entrar desde la web</a>
     </div>
     <p class="mt-10 text-xs text-white/60">{{ SITE_NAME }} by <span class="font-semibold">{{ SITE_PROVIDER }}</span></p>
 </main>

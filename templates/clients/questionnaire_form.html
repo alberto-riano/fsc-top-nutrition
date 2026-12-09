@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Cuestionario · {{ client.full_name }} · {{ SITE_NAME }}{% endblock %}
-{% block page_title %}Cuestionario inicial{% endblock %}
+{% block page_title %}{% if self_fill %}Tu cuestionario{% else %}Cuestionario inicial{% endif %}{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto">
+    {% if self_fill %}
+    <div class="card p-6 mb-6 bg-brand-50/60">
+        <h2 class="text-lg font-extrabold text-gray-900">{% if first_time %}¡Bienvenido/a, {{ client.user.first_name|default:client.full_name }}! ⚽{% else %}Tu cuestionario{% endif %}</h2>
+        <p class="mt-1 text-sm text-gray-600">{% if first_time %}Antes de empezar, cuéntanos un poco sobre ti. Son unos minutos y ayuda a tu entrenador a preparar tus sesiones. Si eres menor, rellénalo con tus padres.{% else %}Puedes corregir lo que haya cambiado.{% endif %}</p>
+    </div>
+    {% endif %}
     <form method="post" class="space-y-6">
         {% csrf_token %}
         {% if form.non_field_errors %}
@@ -12,7 +18,7 @@
 
         <div class="card p-6 space-y-4">
             <h2 class="section-title">Datos personales</h2>
-            <p class="text-xs text-gray-500 -mt-2">Nombre, fecha de nacimiento, posición y tutor ya se guardan en la ficha del cliente.</p>
+            {% if not self_fill %}<p class="text-xs text-gray-500 -mt-2">Nombre, fecha de nacimiento, posición y tutor ya se guardan en la ficha del cliente.</p>{% endif %}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {% include 'clients/_field.html' with field=form.team %}
                 {% include 'clients/_field.html' with field=form.category %}
@@ -61,7 +67,7 @@
         </div>
 
         <div class="card p-6 space-y-4">
-            <h2 class="section-title">Valoración física (1-5)</h2>
+            <h2 class="section-title">{% if self_fill %}¿Cómo te ves? (1 flojo · 5 muy bien){% else %}Valoración física (1-5){% endif %}</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {% include 'clients/_field.html' with field=form.rating_endurance %}
                 {% include 'clients/_field.html' with field=form.rating_strength %}
@@ -139,13 +145,18 @@
 
         <div class="card p-6 space-y-4">
             <h2 class="section-title">Información para los padres</h2>
-            <p class="text-xs text-gray-500 -mt-2">Privado del entrenador, igual que las notas internas.</p>
+            <p class="text-xs text-gray-500 -mt-2">{% if self_fill %}Solo lo lee tu entrenador.{% else %}Privado del entrenador, igual que las notas internas.{% endif %}</p>
             {% include 'clients/_field.html' with field=form.parent_notes %}
         </div>
 
         <div class="flex justify-end gap-2">
+            {% if self_fill %}
+            {% if not first_time %}<a href="{% url 'dashboard:home' %}" class="btn-ghost">Cancelar</a>{% endif %}
+            <button type="submit" class="btn-primary">{% if first_time %}Enviar a mi entrenador{% else %}Guardar{% endif %}</button>
+            {% else %}
             <a href="{% url 'clients:detail' client.pk %}?tab=cuestionario" class="btn-ghost">Cancelar</a>
             <button type="submit" class="btn-primary">Guardar cuestionario</button>
+            {% endif %}
         </div>
     </form>
 </div>

@@ -33,21 +33,19 @@ def app_url(request):
 
 def invite_message(user, invite_url, download_url):
     """
-    El mensaje que el entrenador manda al cliente: qué es, el enlace para poner
-    su contraseña y el usuario con el que entrará en la app. Con pasos
-    numerados porque se lee en el móvil y de un vistazo.
+    El mensaje que el entrenador manda al cliente: un solo enlace que le lleva
+    a elegir su contraseña y, después, a descargar la app (ver
+    accounts.views.welcome), y el usuario con el que entrará.
     """
     centre = user.center.name if user.center else settings.SITE_NAME
     name = (user.first_name or '').strip()
-    steps = [f'Descarga la app:\n{download_url}']
-    steps.append(f'Activa tu cuenta y elige tu contraseña:\n{invite_url}')
-    steps.append(f'Entra en la app con tu {"email" if user.has_email else "usuario"}: {user.email}')
-    numbered = '\n\n'.join(f'{i}. {step}' for i, step in enumerate(steps, start=1))
+    login_with = 'email' if user.has_email else 'usuario'
     days = invite_expiry_days()
     return (
         f'¡Hola{" " + name if name else ""}! 👋 Bienvenido/a a {centre}.\n\n'
         f'Ya tienes tu cuenta en {settings.SITE_NAME}, donde verás tus sesiones, tu progreso y tus planes.\n\n'
-        f'{numbered}\n\n'
+        f'👉 Pulsa aquí para elegir tu contraseña y descargar la app:\n{invite_url}\n\n'
+        f'Entrarás con tu {login_with}: {user.email}\n\n'
         f'El enlace vale {days} {"día" if days == 1 else "días"}.'
     )
 

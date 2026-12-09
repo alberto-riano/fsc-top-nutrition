@@ -1,11 +1,13 @@
 import mimetypes
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode
 
 from . import consent
@@ -87,12 +89,26 @@ def accept_invite(request, uidb64, token):
                 user.is_active = True
                 user.save(update_fields=['is_active'])
             login(request, user, backend='accounts.backends.EmailBackend')
-            messages.success(request, '¡Bienvenido/a! Tu cuenta ya está activa.')
-            return redirect('dashboard:home')
+            profile = getattr(user, 'client_profile', None) if user.is_client else None
+            if profile is None:
+                messages.success(request, '¡Bienvenido/a! Tu cuenta ya está activa.')
+                return redirect('dashboard:home')
+            # Cliente: el cuestionario si es futbolista y después, a por la app.
+            if profile.needs_questionnaire:
+                return redirect(reverse('dashboard:my_questionnaire') + '?next=app')
+            return redirect('accounts:welcome')
     else:
         form = InviteForm(user)
     return render(request, 'accounts/invite_set_password.html', {
         'form': form, 'invited_user': user, 'consent': consent.text(user) if consent.required(user) else None})
+
+
+@login_required
+def welcome(request):
+    """Tras activar la cuenta desde la invitación: descargar la app y con qué entrar."""
+    return render(request, 'center/app.html', {
+        'ios_url': settings.APP_IOS_URL, 'android_url': settings.APP_ANDROID_URL,
+        'welcome_user': request.user})
 
 
 @login_required

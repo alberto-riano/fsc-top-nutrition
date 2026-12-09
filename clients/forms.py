@@ -129,7 +129,7 @@ class PlayerQuestionnaireForm(forms.ModelForm):
 
     class Meta:
         model = PlayerQuestionnaire
-        exclude = ['id', 'client', 'created_at', 'updated_at']
+        exclude = ['id', 'client', 'created_at', 'updated_at', 'completed_at']
         widgets = {
             'wake_time': forms.TimeInput(attrs={'type': 'time'}),
             'sleep_time': forms.TimeInput(attrs={'type': 'time'}),

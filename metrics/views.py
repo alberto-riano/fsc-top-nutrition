@@ -1,13 +1,16 @@
 from django.contrib import messages
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import trainer_required
 from clients.models import ClientProfile
 from .body_map import POINTS, FIELD_NAMES
-from .forms import BodyMeasurementForm, StrengthPRForm, EnduranceTestForm, CircumferenceMeasurementForm
-from .models import BodyMeasurement, StrengthPR, EnduranceTest, CircumferenceMeasurement
+from .forms import (
+    BodyMeasurementForm, CircumferenceMeasurementForm, EnduranceTestForm, StrengthPRForm, TestTypeForm)
+from .models import BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, StrengthPR
 
 
 def _detail(client_pk, tab='metricas'):
@@ -116,3 +119,52 @@ def circumference_delete(request, pk):
     obj.delete()
     messages.success(request, 'Medidas eliminadas.')
     return _detail(client_id)
+
+
+# -- Catálogo de pruebas físicas ---------------------------------------------
+def _own_test_type(request, pk):
+    """Solo las del propio centro se editan; las comunes son de todos."""
+    return get_object_or_404(EnduranceTestType.objects.filter(center=request.user.center), pk=pk)
+
+
+@trainer_required
+def test_type_list(request):
+    tests = EnduranceTestType.objects.for_user(request.user).annotate(uses=Count('results'))
+    return render(request, 'metrics/test_types.html', {
+        'own': [t for t in tests if t.center_id], 'common': [t for t in tests if not t.center_id]})
+
+
+@trainer_required
+def test_type_create(request):
+    form = TestTypeForm(request.POST or None, center=request.user.center)
+    if request.method == 'POST' and form.is_valid():
+        test = form.save()
+        messages.success(request, f'«{test.name}» añadida. Ya puedes apuntarla a tus clientes.')
+        back = request.GET.get('volver') or ''
+        if url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}):
+            return redirect(back)
+        return redirect('metrics:test_types')
+    return render(request, 'metrics/test_type_form.html', {'form': form, 'is_create': True})
+
+
+@trainer_required
+def test_type_edit(request, pk):
+    test = _own_test_type(request, pk)
+    form = TestTypeForm(request.POST or None, instance=test)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Prueba actualizada.')
+        return redirect('metrics:test_types')
+    return render(request, 'metrics/test_type_form.html', {'form': form, 'test': test})
+
+
+@trainer_required
+@require_POST
+def test_type_delete(request, pk):
+    test = _own_test_type(request, pk)
+    if test.results.exists():
+        messages.error(request, f'«{test.name}» tiene resultados apuntados: bórralos antes desde las fichas.')
+    else:
+        test.delete()
+        messages.success(request, f'«{test.name}» eliminada.')
+    return redirect('metrics:test_types')

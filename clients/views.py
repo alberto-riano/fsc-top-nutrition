@@ -8,9 +8,11 @@ from accounts.decorators import can_required, trainer_required
 from bonos.services import sessions_calendar_data
 from metrics import charts
 from metrics.models import Exercise, EnduranceTestType
+from . import questionnaire as questionnaire_service
 from .forms import ClientForm, PlayerQuestionnaireForm
 from .models import ClientProfile, PlayerQuestionnaire
-from .services import app_url, create_client_user, invitation_url, whatsapp_invite_url
+from .services import (
+    app_url, create_client_user, invitation_url, invite_expiry_days, invite_message, whatsapp_invite_url)
 
 
 @trainer_required
@@ -70,11 +72,10 @@ def client_create(request):
                 profile = form.save(commit=False)
                 profile.user = user
                 profile.save()
-            messages.success(request, f'Cliente «{profile.full_name}» creado.')
             if not form.cleaned_data.get('initial_password'):
-                messages.info(
-                    request,
-                    'No definiste contraseña: genera el enlace de invitación desde la ficha.')
+                # Sin contraseña: directo a mandarle la invitación.
+                return redirect(reverse('clients:invite_link', kwargs={'pk': profile.pk}) + '?nuevo=1')
+            messages.success(request, f'Cliente «{profile.full_name}» creado.')
             return redirect('clients:detail', pk=profile.pk)
     else:
         form = ClientForm(user=request.user)
@@ -109,11 +110,14 @@ def client_edit(request, pk):
 @trainer_required
 def client_invite_link(request, pk):
     profile = get_object_or_404(ClientProfile.objects.for_user(request.user).select_related('user'), pk=pk)
-    url = invitation_url(request, profile.user)
+    url, download = invitation_url(request, profile.user), app_url(request)
     context = {
         'client': profile,
+        'fresh': request.GET.get('nuevo') == '1',
         'invite_url': url,
-        'whatsapp_url': whatsapp_invite_url(profile.user, url, app_url(request)),
+        'message': invite_message(profile.user, url, download),
+        'whatsapp_url': whatsapp_invite_url(profile.user, url, download),
+        'expires_in_days': invite_expiry_days(),
     }
     return render(request, 'clients/invite_link.html', context)
 
@@ -126,7 +130,7 @@ def questionnaire_edit(request, pk):
     if request.method == 'POST':
         form = PlayerQuestionnaireForm(request.POST, instance=questionnaire)
         if form.is_valid():
-            form.save()
+            questionnaire_service.save(form)
             messages.success(request, 'Cuestionario guardado.')
             return redirect(f"{reverse('clients:detail', kwargs={'pk': client.pk})}?tab=cuestionario")
     else:

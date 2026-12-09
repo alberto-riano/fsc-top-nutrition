@@ -14,6 +14,7 @@ urlpatterns = [
     path('perfil/', views.profile, name='profile'),
     path('foto/<uuid:pk>/', views.avatar, name='avatar'),
     path('consentimiento/', views.health_consent, name='consent'),
+    path('bienvenida/', views.welcome, name='welcome'),
     path('perfil/contrasena/', views.password_change, name='password_change'),
 
     # Invitación: el cliente establece su contraseña desde el enlace del entrenador.
