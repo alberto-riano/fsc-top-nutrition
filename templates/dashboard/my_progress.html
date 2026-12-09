@@ -11,6 +11,11 @@
         <h3 class="section-title mb-4">Composición corporal</h3>
         {% if body_measurements %}
         {% include 'components/body_metrics.html' %}
+        <div class="mt-4 flex flex-wrap gap-2">
+            {% for m in body_measurements %}{% if m.report %}
+            <a href="{% url 'metrics:body_report' m.pk %}" target="_blank" rel="noopener" class="btn-secondary text-xs">Informe del {{ m.date|date:"d/m/y" }}</a>
+            {% endif %}{% endfor %}
+        </div>
         {% else %}<p class="text-sm text-gray-500">Todavía no hay mediciones registradas.</p>{% endif %}
     </div>
     {% endif %}

@@ -17,6 +17,7 @@ from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
 from plans.models import Plan, PlanProduct, Product
+from metrics import scale_report
 from plans.services import pdf_url
 
 
@@ -158,12 +159,50 @@ class BonoSerializer(serializers.ModelSerializer):
 
 
 class BodyMeasurementSerializer(serializers.ModelSerializer):
+    # El informe de la báscula (PDF o imagen) se sube con la medición y se lee con
+    # un enlace firmado: el cliente lo abre desde su app.
+    report = serializers.FileField(write_only=True, required=False)
+    report_url = serializers.SerializerMethodField()
+
     class Meta:
         model = BodyMeasurement
         fields = (
             'id', 'date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct',
             'water_pct', 'visceral_fat', 'basal_metabolism', 'notes',
+            'report', 'report_url', 'report_data',
         )
+        read_only_fields = ('report_data',)
+
+    def get_report_url(self, obj):
+        return scale_report.report_url(obj, self.context.get('request'))
+
+    def validate_report(self, uploaded):
+        if uploaded.size > scale_report.MAX_BYTES:
+            raise serializers.ValidationError('El archivo es demasiado grande (máximo 15 MB).')
+        try:
+            scale_report.file_kind(uploaded.read())
+        except scale_report.ReportError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+        uploaded.seek(0)
+        return uploaded
+
+    def _save_with_report(self, instance, report):
+        if report:
+            scale_report.attach(instance, report)
+            instance.save()
+        return instance
+
+    def create(self, validated_data):
+        report = validated_data.pop('report', None)
+        return self._save_with_report(super().create(validated_data), report)
+
+    def update(self, instance, validated_data):
+        report = validated_data.pop('report', None)
+        old = instance.report.name if report and instance.report else ''
+        instance = self._save_with_report(super().update(instance, validated_data), report)
+        if old:
+            instance.report.storage.delete(old)
+        return instance
 
     def validate_weight_kg(self, value):
         if value is None or value <= 0 or value > 400:

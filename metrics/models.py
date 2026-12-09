@@ -2,6 +2,8 @@ import uuid
 from datetime import date
 
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from centers.scoping import center_scoped
 
@@ -34,6 +36,10 @@ class BodyMeasurement(models.Model):
         'Metabolismo basal (kcal)', null=True, blank=True)
 
     notes = models.CharField('Notas', max_length=255, blank=True)
+    # Informe de la báscula (PDF o imagen) del que salen los datos; lo ve el cliente.
+    report = models.FileField('Informe de la báscula', upload_to='scale-reports/', blank=True)
+    # Todo lo demás que trae el informe (masa ósea, IMC, edad metabólica…).
+    report_data = models.JSONField('Datos del informe', default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = center_scoped('client__user__center', own='client__trainer')
@@ -245,3 +251,10 @@ class EnduranceTest(models.Model):
 
     def __str__(self):
         return f"{self.test_type} · {self.value} {self.test_type.unit_short}"
+
+
+@receiver(post_delete, sender=BodyMeasurement)
+def _delete_report_file(sender, instance, **kwargs):
+    """Al borrar la medición (o el cliente) no se queda el informe huérfano en disco."""
+    if instance.report:
+        instance.report.storage.delete(instance.report.name)

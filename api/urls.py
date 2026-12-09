@@ -42,6 +42,7 @@ urlpatterns = [
     path('trainer/clients/<uuid:client_pk>/bonos/', views.TrainerBonoListView.as_view(), name='trainer-bonos'),
     path('trainer/clients/<uuid:client_pk>/sessions/mark/', views.TrainerMarkSessionView.as_view(), name='trainer-mark-session'),
     path('trainer/clients/<uuid:client_pk>/metrics/body/', views.TrainerBodyMeasurementListView.as_view(), name='trainer-body-measurements'),
+    path('trainer/clients/<uuid:client_pk>/metrics/body/read-report/', views.TrainerBodyReportReadView.as_view(), name='trainer-body-read-report'),
     path('trainer/clients/<uuid:client_pk>/metrics/circumference/', views.TrainerCircumferenceListCreateView.as_view(), name='trainer-circumference'),
     path('trainer/clients/<uuid:client_pk>/metrics/strength/', views.TrainerStrengthPRListView.as_view(), name='trainer-strength-prs'),
     path('trainer/clients/<uuid:client_pk>/metrics/endurance/', views.TrainerEnduranceTestListView.as_view(), name='trainer-endurance-tests'),

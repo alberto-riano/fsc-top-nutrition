@@ -1,4 +1,7 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import FileResponse, Http404, JsonResponse
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -10,6 +13,7 @@ from clients.models import ClientProfile
 from .body_map import POINTS, FIELD_NAMES
 from .forms import (
     BodyMeasurementForm, CircumferenceMeasurementForm, EnduranceTestForm, StrengthPRForm, TestTypeForm)
+from . import scale_report
 from .models import BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, StrengthPR
 
 
@@ -20,7 +24,7 @@ def _detail(client_pk, tab='metricas'):
 def _quick_add(request, client_pk, form_class, template, title, **form_kwargs):
     client = get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
     if request.method == 'POST':
-        form = form_class(request.POST, **form_kwargs)
+        form = form_class(request.POST, request.FILES, **form_kwargs)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.client = client
@@ -36,6 +40,50 @@ def _quick_add(request, client_pk, form_class, template, title, **form_kwargs):
 def body_create(request, client_pk):
     return _quick_add(request, client_pk, BodyMeasurementForm,
                       'metrics/body_form.html', 'Medición corporal')
+
+
+@trainer_required
+@require_POST
+def body_read_report(request, client_pk):
+    """Lee el informe de la báscula y devuelve los valores para rellenar el formulario."""
+    get_object_or_404(ClientProfile.objects.for_user(request.user), pk=client_pk)
+    uploaded = request.FILES.get('report')
+    if not uploaded:
+        return JsonResponse({'error': 'Elige el informe.'}, status=400)
+    try:
+        values = scale_report.read(uploaded.read())
+    except scale_report.ReportError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    return JsonResponse(scale_report.as_json(values))
+
+
+def _report_response(measurement):
+    """El nombre lo pone scale_report.attach, así que la extensión dice qué es."""
+    mime = scale_report.MIME_BY_EXT.get(measurement.report.name.rsplit('.', 1)[-1]) if measurement.report else None
+    if not mime:
+        raise Http404
+    try:
+        handle = measurement.report.open('rb')
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    response = FileResponse(handle, content_type=mime, filename=measurement.report.name.split('/')[-1])
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_required
+def body_report(request, pk):
+    """El informe: lo ve un entrenador del centro o el propio cliente."""
+    m = get_object_or_404(BodyMeasurement.objects.for_user(request.user).select_related('client'), pk=pk)
+    if not (request.user.is_trainer or m.client.user_id == request.user.pk):
+        raise PermissionDenied
+    return _report_response(m)
+
+
+def body_report_file(request, token):
+    """Con enlace firmado y que caduca: el que abre la app en el navegador del móvil."""
+    return _report_response(get_object_or_404(BodyMeasurement, pk=scale_report.read_report_token(token)))
 
 
 @trainer_required

@@ -22,6 +22,7 @@ from clients.services import build_invite, suggest_username
 from metrics.models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
+from metrics import scale_report
 from metrics.forms import TestTypeForm
 from plans.models import Plan, Product
 from plans.services import remove_product
@@ -339,6 +340,24 @@ class TrainerBodyMeasurementListView(TrainerClientMixin, generics.ListCreateAPIV
 
     def perform_create(self, serializer):
         serializer.save(client=self.get_client())
+
+
+class TrainerBodyReportReadView(TrainerClientMixin, APIView):
+    """Lee el informe de la báscula y devuelve lo que se ha encontrado, para revisarlo."""
+
+    permission_classes = [IsTrainer]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, client_pk):
+        self.get_client()
+        uploaded = request.FILES.get('report')
+        if not uploaded:
+            raise ValidationError({'report': 'Elige el informe.'})
+        try:
+            values = scale_report.read(uploaded.read())
+        except scale_report.ReportError as exc:
+            raise ValidationError({'report': str(exc)}) from exc
+        return Response(scale_report.as_json(values))
 
 
 class TrainerCircumferenceListCreateView(TrainerClientMixin, generics.ListCreateAPIView):

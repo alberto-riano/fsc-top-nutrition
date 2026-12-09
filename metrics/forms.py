@@ -2,6 +2,7 @@ from django import forms
 from django.db import models
 
 from .body_map import POINTS
+from .scale_report import MAX_BYTES, ReportError, attach, file_kind
 from .models import (
     BodyMeasurement, CircumferenceMeasurement, EnduranceTest, EnduranceTestType, Exercise, StrengthPR,
 )
@@ -20,6 +21,12 @@ def _style(fields):
 
 
 class BodyMeasurementForm(forms.ModelForm):
+    # No es el campo del modelo: se guarda con un nombre propio (scale_report.attach).
+    report_file = forms.FileField(
+        label='Informe de la báscula', required=False,
+        help_text='PDF o imagen del informe. Lo verá el cliente en su app.',
+        widget=forms.ClearableFileInput(attrs={'accept': 'application/pdf,image/*'}))
+
     class Meta:
         model = BodyMeasurement
         fields = ['date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct', 'water_pct',
@@ -29,6 +36,32 @@ class BodyMeasurementForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _style(self.fields)
+        self.fields['report_file'].widget.attrs['class'] = (
+            'block w-full text-sm text-gray-600 file:mr-3 file:rounded-full file:border-0 '
+            'file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-brand-700')
+
+    def clean_report_file(self):
+        uploaded = self.cleaned_data.get('report_file')
+        if uploaded:
+            head = uploaded.read(64 * 1024)
+            uploaded.seek(0)
+            if uploaded.size > MAX_BYTES:
+                raise forms.ValidationError('El archivo es demasiado grande (máximo 15 MB).')
+            try:
+                if head[:5] != b'%PDF-':
+                    file_kind(uploaded.read())
+                    uploaded.seek(0)
+            except ReportError as exc:
+                raise forms.ValidationError(str(exc)) from exc
+        return uploaded
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.cleaned_data.get('report_file'):
+            attach(obj, self.cleaned_data['report_file'])
+        if commit:
+            obj.save()
+        return obj
 
 
 class StrengthPRForm(forms.ModelForm):
