@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agenda.services import planned_entries
 from bonos.models import Bono, Session
 from centers.services import create_trainer, members, revoke_access, trainer_invite
 from clients.models import ClientProfile
@@ -61,6 +62,8 @@ class TodayView(APIView):
                 'trainer_name': s.trainer.display_name if s.trainer else None,
             } for s in sessions],
             'renew': renew, 'expiring': expiring, 'idle': idle,
+            # Lo que queda en la agenda para hoy, por marcar.
+            'planned': planned_entries(request.user, start, start + timedelta(days=1)),
         })
 
 

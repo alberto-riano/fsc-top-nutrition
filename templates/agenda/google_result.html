@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0a1a2a">
+    <title>Google Calendar · {{ SITE_NAME }}</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/brand/icon-192.png' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="flex min-h-screen items-center justify-center bg-surface-secondary p-6 font-sans">
+    <main class="card w-full max-w-sm p-8 text-center">
+        {% if ok %}
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-600">✓</div>
+        <h1 class="mt-4 text-xl font-extrabold text-gray-900">Google Calendar conectado</h1>
+        <p class="mt-2 text-sm text-gray-600">Tus sesiones programadas aparecerán en tu calendario, con aviso 30 minutos antes.</p>
+        <p class="mt-6 text-sm font-semibold text-brand-700">Ya puedes cerrar esta ventana y volver a la app.</p>
+        {% else %}
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-2xl text-amber-600">!</div>
+        <h1 class="mt-4 text-xl font-extrabold text-gray-900">No se ha conectado</h1>
+        <p class="mt-2 text-sm text-gray-600">{{ reason }}</p>
+        <p class="mt-6 text-sm font-semibold text-brand-700">Cierra esta ventana y vuelve a intentarlo desde la app.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

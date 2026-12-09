@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{% if planned %}Cambiar sesión{% else %}Programar sesión{% endif %} · {{ SITE_NAME }}{% endblock %}
+{% block page_title %}{% if planned %}Cambiar sesión{% else %}Programar sesión{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+    <form method="post" class="card space-y-6 p-6" x-data="{ q: '', count: {{ selected_ids|length }} }">
+        {% csrf_token %}
+        <input type="hidden" name="volver" value="{{ back }}">
+        {% if form.non_field_errors %}<div class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+        <fieldset>
+            <div class="flex items-end justify-between gap-3">
+                <legend class="label">{{ form.clients.label }}</legend>
+                <span class="text-xs font-semibold text-brand-700" x-show="count" x-text="count === 1 ? '1 persona' : count + ' personas'"></span>
+            </div>
+            <input type="search" x-model="q" placeholder="Buscar…" class="input mt-1" autocomplete="off">
+            <div class="mt-2 max-h-72 overflow-y-auto rounded-xl border border-surface-border divide-y divide-surface-border">
+                {% for c in form.fields.clients.queryset %}
+                <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-surface-secondary has-[:checked]:bg-brand-50"
+                       x-show="!q || '{{ c.full_name|lower|escapejs }}'.includes(q.toLowerCase())">
+                    <input type="checkbox" name="clients" value="{{ c.pk }}" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                           {% if c.pk|stringformat:'s' in selected_ids %}checked{% endif %}
+                           @change="count += $event.target.checked ? 1 : -1">
+                    <span class="flex-1 truncate text-sm font-medium text-gray-900">{{ c.full_name }}</span>
+                    {% if c.trainer and c.trainer != request.user %}<span class="text-xs text-gray-400">{{ c.trainer.first_name }}</span>{% endif %}
+                </label>
+                {% empty %}
+                <p class="px-3 py-6 text-center text-sm text-gray-500">Aún no tienes clientes activos.</p>
+                {% endfor %}
+            </div>
+            {% for e in form.clients.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+        </fieldset>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="{{ form.date.id_for_label }}" class="label">{{ form.date.label }}</label>
+                <input type="date" name="date" id="{{ form.date.id_for_label }}" class="input" required
+                       value="{{ form.date.value|date:'Y-m-d'|default:form.date.value|default:'' }}">
+                {% for e in form.date.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.time.id_for_label }}" class="label">{{ form.time.label }}</label>
+                <input type="time" name="time" id="{{ form.time.id_for_label }}" class="input" required step="300"
+                       value="{{ form.time.value|time:'H:i'|default:form.time.value|default:'' }}">
+                {% for e in form.time.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+            </div>
+        </div>
+
+        <fieldset>
+            <legend class="label">{{ form.duration_minutes.label }}</legend>
+            <div class="mt-1 flex flex-wrap gap-2">
+                {% for choice in form.duration_minutes %}
+                <label class="cursor-pointer rounded-full border border-surface-border px-4 py-1.5 text-sm font-semibold text-gray-700 hover:bg-surface-secondary has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700">
+                    <input type="radio" name="duration_minutes" value="{{ choice.data.value }}" class="sr-only"
+                           {% if choice.data.value|stringformat:'s' == form.duration_minutes.value|stringformat:'s' %}checked{% endif %}>
+                    {{ choice.choice_label }}
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="{{ form.session_type.id_for_label }}" class="label">{{ form.session_type.label }}</label>
+                <select name="session_type" id="{{ form.session_type.id_for_label }}" class="input">
+                    {% for value, label in form.fields.session_type.choices %}
+                    <option value="{{ value }}" {% if value == form.session_type.value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if form.trainer %}
+            <div>
+                <label for="{{ form.trainer.id_for_label }}" class="label">{{ form.trainer.label }}</label>
+                <select name="trainer" id="{{ form.trainer.id_for_label }}" class="input">
+                    {% for t in form.fields.trainer.queryset %}
+                    <option value="{{ t.pk }}" {% if t.pk|stringformat:'s' == form.trainer.value|stringformat:'s' or t == form.trainer.value %}selected{% endif %}>{{ t.first_name|default:t.email }}{% if t == request.user %} (tú){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <label for="{{ form.notes.id_for_label }}" class="label">{{ form.notes.label }} <span class="font-normal text-gray-400">(opcional)</span></label>
+            <textarea name="notes" id="{{ form.notes.id_for_label }}" rows="2" class="input" placeholder="Qué vais a trabajar">{{ form.notes.value|default:'' }}</textarea>
+            <p class="mt-1 text-xs text-gray-500">Solo se ven en TraCoach: no se mandan a Google Calendar.</p>
+        </div>
+
+        {% if google.enabled and not google.connected %}
+        <p class="rounded-xl bg-brand-50 p-3 text-xs text-brand-800">¿La quieres en tu móvil? <a href="{% url 'agenda:google_connect' %}" class="font-semibold underline">Conecta tu Google Calendar</a> y las sesiones programadas aparecerán allí.</p>
+        {% endif %}
+
+        <div class="flex justify-end gap-2 pt-2">
+            <a href="{{ cancel_url }}" class="btn-ghost">Volver</a>
+            <button type="submit" class="btn-primary">{% if planned %}Guardar cambios{% else %}Programar{% endif %}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

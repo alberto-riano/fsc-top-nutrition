@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'metrics',
     'plans',
     'dashboard',
+    'agenda',
     'api',
 ]
 
@@ -264,3 +265,15 @@ LOGGING = {
         },
     },
 }
+
+
+# --- Google Calendar (agenda) ---
+# Sin GOOGLE_CLIENT_ID la agenda funciona igual, solo que sin el botón de Google.
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+# Vacío = se construye con el dominio de la petición (/agenda/google/callback/).
+GOOGLE_REDIRECT_URI = os.environ.get('GOOGLE_REDIRECT_URI', '')
+GOOGLE_TOKEN_ENCRYPTION_KEY = os.environ.get('GOOGLE_TOKEN_ENCRYPTION_KEY', '')
+GOOGLE_TOKEN_ENCRYPTION_REQUIRED = not DEBUG
+# Los envíos a Google se hacen en un hilo para no hacer esperar a la petición.
+GOOGLE_SYNC_ASYNC = True

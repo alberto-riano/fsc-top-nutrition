@@ -3,7 +3,7 @@
 {% block page_title %}Calendario{% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-6xl space-y-4" x-data="{ selected: '{{ initial_day }}', days: JSON.parse(document.getElementById('calendar-days').textContent) }">
+<div class="mx-auto max-w-6xl space-y-4" x-data="{ selected: '{{ initial_day }}', today: '{{ today_key }}', days: JSON.parse(document.getElementById('calendar-days').textContent) }">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
             <a href="?mes={{ prev }}{% if trainer_id %}&entrenador={{ trainer_id }}{% endif %}" class="btn-ghost !px-2" aria-label="Mes anterior">
@@ -11,25 +11,59 @@
             </a>
             <div class="min-w-40 text-center">
                 <h2 class="text-xl font-extrabold capitalize text-gray-900">{{ month_label }}</h2>
-                <p class="text-xs text-gray-500">{% if total %}{{ total }} sesi{{ total|pluralize:"ón,ones" }}{% else %}Sin sesiones{% endif %}</p>
+                <p class="text-xs text-gray-500">
+                    {% if total %}{{ total }} hecha{{ total|pluralize }}{% endif %}{% if total and planned_total %} · {% endif %}{% if planned_total %}{{ planned_total }} programada{{ planned_total|pluralize }}{% endif %}{% if not total and not planned_total %}Sin sesiones{% endif %}
+                </p>
             </div>
             <a href="?mes={{ next }}{% if trainer_id %}&entrenador={{ trainer_id }}{% endif %}" class="btn-ghost !px-2" aria-label="Mes siguiente">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
             </a>
             {% if not is_this_month %}<a href="?mes={{ this_month }}{% if trainer_id %}&entrenador={{ trainer_id }}{% endif %}" class="btn-secondary !py-1.5 text-sm">Hoy</a>{% endif %}
         </div>
-        {% if team|length > 1 %}
-        <form method="get" class="flex items-center gap-2">
-            <input type="hidden" name="mes" value="{{ month_param }}">
-            <select name="entrenador" class="input !w-auto" onchange="this.form.submit()" aria-label="Entrenador">
-                <option value="">Todo el equipo</option>
-                {% for t in team %}<option value="{{ t.pk }}" {% if t.pk|stringformat:'s' == trainer_id %}selected{% endif %}>{{ t.first_name|default:t.email }}</option>{% endfor %}
-            </select>
-        </form>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+            {% if team|length > 1 %}
+            <form method="get" class="flex items-center gap-2">
+                <input type="hidden" name="mes" value="{{ month_param }}">
+                <select name="entrenador" class="input !w-auto" onchange="this.form.submit()" aria-label="Entrenador">
+                    <option value="">Todo el equipo</option>
+                    {% for t in team %}<option value="{{ t.pk }}" {% if t.pk|stringformat:'s' == trainer_id %}selected{% endif %}>{{ t.first_name|default:t.email }}</option>{% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            <a :href="'{% url 'agenda:create' %}?volver={{ request.get_full_path|urlencode }}' + (selected && selected >= today ? '&dia=' + selected : '')" class="btn-primary">
+                {% include "components/icon.html" with name="plus" class="w-4 h-4" %} Programar sesión
+            </a>
+        </div>
     </div>
 
-    <div class="grid gap-4 xl:grid-cols-[1fr_20rem]">
+    {% if google.enabled %}
+    <div class="card flex flex-wrap items-center gap-3 !py-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {% if google.connected %}bg-emerald-50 text-emerald-600{% elif google.needs_reconnect %}bg-amber-50 text-amber-600{% else %}bg-brand-50 text-brand-600{% endif %}">
+            {% include "components/icon.html" with name="calendar" class="w-5 h-5" %}
+        </span>
+        <div class="min-w-0 flex-1 text-sm">
+            {% if google.connected %}
+                <p class="font-semibold text-gray-900">Conectado a Google Calendar</p>
+                <p class="truncate text-gray-500">{% if google.email %}{{ google.email }} · {% endif %}Tus sesiones programadas aparecen allí solas.{% if google.stuck %} Hay {{ google.stuck }} pendiente{{ google.stuck|pluralize }} de enviar.{% endif %}</p>
+            {% elif google.needs_reconnect %}
+                <p class="font-semibold text-gray-900">Google Calendar se ha desconectado</p>
+                <p class="text-gray-500">Se retiró el permiso desde Google. Vuelve a conectarlo para seguir viendo tus sesiones allí.</p>
+            {% else %}
+                <p class="font-semibold text-gray-900">Lleva tu agenda en el móvil</p>
+                <p class="text-gray-500">Conecta tu Google Calendar y cada sesión que programes aparecerá allí, con aviso 30 minutos antes.</p>
+            {% endif %}
+        </div>
+        {% if google.connected %}
+            <form method="post" action="{% url 'agenda:google_disconnect' %}" onsubmit="return confirm('¿Desconectar Google Calendar? Los eventos que ya están se quedan en tu calendario.')">
+                {% csrf_token %}<button class="btn-ghost text-sm">Desconectar</button>
+            </form>
+        {% else %}
+            <a href="{% url 'agenda:google_connect' %}" class="btn-secondary text-sm">{% if google.needs_reconnect %}Volver a conectar{% else %}Conectar Google Calendar{% endif %}</a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="grid gap-4 xl:grid-cols-[1fr_22rem]">
         <div class="card overflow-hidden p-0">
             <div class="grid grid-cols-7 border-b border-surface-border bg-surface-secondary text-center text-[11px] font-bold uppercase tracking-wide text-gray-500">
                 {% for wd in "LMXJVSD" %}<div class="py-2">{{ wd }}</div>{% endfor %}
@@ -46,7 +80,7 @@
                     </span>
                     <span class="hidden flex-col gap-0.5 lg:flex">
                         {% for e in d.entries|slice:":3" %}
-                        <span class="truncate rounded-md bg-brand-500/10 px-1.5 py-0.5 text-[11px] text-gray-800"><b class="font-semibold text-brand-700">{{ e.time }}</b> {% if e.clients|length > 1 %}Grupo · {{ e.clients|length }}{% else %}{{ e.clients.0.name }}{% endif %}</span>
+                        <span class="truncate rounded-md px-1.5 py-0.5 text-[11px] text-gray-800 {% if e.planned %}border border-dashed border-brand-300 bg-white{% else %}bg-brand-500/10{% endif %}"><b class="font-semibold text-brand-700">{{ e.time }}</b> {% if e.clients|length > 1 %}Grupo · {{ e.clients|length }}{% else %}{{ e.clients.0.name }}{% endif %}</span>
                         {% endfor %}
                         {% if d.entries|length > 3 %}<span class="px-1.5 text-[11px] font-semibold text-gray-500">+{{ d.entries|length|add:"-3" }} más</span>{% endif %}
                     </span>
@@ -54,6 +88,10 @@
                 {% endfor %}
             </div>
             {% endfor %}
+            <div class="flex items-center gap-4 border-t border-surface-border px-4 py-2 text-[11px] text-gray-500">
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded bg-brand-500/20"></span>Hecha</span>
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded border border-dashed border-brand-400"></span>Programada</span>
+            </div>
         </div>
 
         <aside class="card p-5 xl:sticky xl:top-4 xl:self-start">
@@ -62,20 +100,39 @@
             </template>
             <template x-if="selected">
                 <div>
-                    <h3 class="section-title first-letter:uppercase" x-text="new Date(selected + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })"></h3>
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="section-title first-letter:uppercase" x-text="new Date(selected + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })"></h3>
+                        <a x-show="selected >= today" :href="'{% url 'agenda:create' %}?dia=' + selected + '&volver={{ request.get_full_path|urlencode }}'" class="btn-ghost !px-2 !py-1 text-sm" title="Programar sesión este día">
+                            {% include "components/icon.html" with name="plus" class="w-4 h-4" %}
+                        </a>
+                    </div>
                     <template x-if="!(days[selected] || []).length">
                         <p class="mt-3 text-sm text-gray-500">Ninguna sesión este día.</p>
                     </template>
-                    <ul class="mt-3 space-y-3">
+                    <ul class="mt-3 space-y-4">
                         <template x-for="e in (days[selected] || [])" :key="e.id">
                             <li class="flex gap-3">
                                 <span class="w-12 shrink-0 pt-0.5 text-sm font-bold tabular-nums text-brand-700" x-text="e.time"></span>
-                                <div class="min-w-0 flex-1 border-l-2 border-brand-200 pl-3">
+                                <div class="min-w-0 flex-1 border-l-2 pl-3" :class="e.planned ? 'border-dashed border-brand-300' : 'border-brand-200'">
+                                    <span x-show="e.planned" class="mb-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+                                        Programada<span x-show="e.in_google" class="font-semibold normal-case tracking-normal text-brand-600"> · en Google</span>
+                                    </span>
                                     <template x-for="c in e.clients" :key="c.id">
                                         <a :href="'{% url 'clients:list' %}' + c.id + '/'" class="block truncate font-semibold text-gray-900 hover:text-brand-700" x-text="c.name"></a>
                                     </template>
-                                    <p class="text-xs text-gray-500"><span x-text="e.type_label"></span><span x-show="e.trainer" x-text="' · con ' + e.trainer"></span></p>
+                                    <p class="text-xs text-gray-500"><span x-text="e.type_label"></span><span x-show="e.planned" x-text="' · ' + e.duration_minutes + ' min'"></span><span x-show="e.trainer" x-text="' · con ' + e.trainer"></span></p>
                                     <p class="mt-0.5 text-xs text-gray-600" x-show="e.notes" x-text="e.notes"></p>
+                                    <div x-show="e.planned" class="mt-2 flex flex-wrap gap-1.5">
+                                        <form method="post" :action="'{% url 'agenda:create' %}'.replace('nueva/', e.id + '/hecha/')">
+                                            {% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}">
+                                            <button class="btn-primary !px-2.5 !py-1 text-xs">✓ Ha venido</button>
+                                        </form>
+                                        <a :href="'{% url 'agenda:create' %}'.replace('nueva/', e.id + '/') + '?volver={{ request.get_full_path|urlencode }}'" class="btn-secondary !px-2.5 !py-1 text-xs">Cambiar</a>
+                                        <form method="post" :action="'{% url 'agenda:create' %}'.replace('nueva/', e.id + '/cancelar/')" onsubmit="return confirm('¿Cancelar esta sesión?')">
+                                            {% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}">
+                                            <button class="btn-ghost !px-2.5 !py-1 text-xs text-red-600">Cancelar</button>
+                                        </form>
+                                    </div>
                                 </div>
                             </li>
                         </template>

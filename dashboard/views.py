@@ -197,6 +197,8 @@ def calendar(request):
     if trainer_id and not team.filter(pk=trainer_id).exists():
         trainer_id = ''
     entries = center_calendar(request.user, year, month, trainer_id or None)
+    from agenda.services import connection_status
+    google_status = connection_status(request.user)
     by_day = {}
     for e in entries:
         by_day.setdefault(e['date'], []).append(e)
@@ -217,7 +219,10 @@ def calendar(request):
         'prev': f'{prev_m[0]}-{prev_m[1]:02d}', 'next': f'{next_m[0]}-{next_m[1]:02d}',
         'this_month': f'{today.year}-{today.month:02d}', 'is_this_month': (year, month) == (today.year, today.month),
         'team': team, 'trainer_id': trainer_id,
-        'total': sum(len(e['clients']) for e in entries),
+        'total': sum(len(e['clients']) for e in entries if not e['planned']),
+        'planned_total': sum(1 for e in entries if e['planned']),
+        'google': google_status,
+        'today_key': today.isoformat(),
         'by_day': by_day,
         'initial_day': today.isoformat() if (year, month) == (today.year, today.month) else '',
     })

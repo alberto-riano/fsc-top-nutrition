@@ -65,7 +65,7 @@ def month_bounds(year, month):
 
 def center_calendar(user, year, month, trainer_id=None):
     """
-    Sesiones del mes que `user` puede ver (todas las del centro, o solo las de
+    Sesiones del mes (hechas y programadas) que `user` puede ver (todas las del centro, o solo las de
     sus clientes si no tiene ese permiso). Las de un mismo grupo salen juntas.
     Devuelve una lista ordenada de dicts listos para JSON.
     """
@@ -83,6 +83,7 @@ def center_calendar(user, year, month, trainer_id=None):
         if entry is None:
             entry = entries[key] = {
                 'id': str(s.pk),
+                'planned': False,
                 'date': local.date().isoformat(),
                 'time': local.strftime('%H:%M'),
                 'type': s.session_type,
@@ -93,4 +94,8 @@ def center_calendar(user, year, month, trainer_id=None):
                 'clients': [],
             }
         entry['clients'].append({'id': str(client.pk), 'name': client.full_name})
-    return list(entries.values())
+    # Y las que están en la agenda para más adelante (o de hoy, aún sin marcar).
+    from agenda.services import planned_entries
+    result = list(entries.values()) + planned_entries(user, start, end, trainer_id)
+    result.sort(key=lambda e: (e['date'], e['time']))
+    return result

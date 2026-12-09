@@ -21,6 +21,7 @@ urlpatterns = [
     path('clientes/', include('clients.urls')),
     path('bonos/', include('bonos.urls')),
     path('metricas/', include('metrics.urls')),
+    path('agenda/', include('agenda.urls')),
     path('planes/', include('plans.urls')),
 
     # Los textos legales están en la web de TraCoach, en una sola copia. La app y la

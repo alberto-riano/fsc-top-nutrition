@@ -574,3 +574,107 @@ class TrainerCatalogView(APIView):
             'exercises': ExerciseSerializer(Exercise.objects.for_user(request.user), many=True).data,
             'test_types': EnduranceTestTypeSerializer(EnduranceTestType.objects.for_user(request.user), many=True).data,
         })
+
+
+# --- Agenda (sesiones programadas) y Google Calendar ---
+
+def _planned_form_errors(form):
+    return ValidationError({k: v[0] for k, v in form.errors.items()})
+
+
+class TrainerPlannedSessionsView(APIView):
+    """Programar una sesión: `{clients, date, time, duration_minutes, notes, trainer?, session_type?}`."""
+
+    permission_classes = [IsTrainer]
+
+    def post(self, request):
+        from agenda import services as agenda
+        from agenda.forms import PlannedSessionForm
+        form = PlannedSessionForm(_form_data(request.data), user=request.user)
+        if not form.is_valid():
+            raise _planned_form_errors(form)
+        planned = agenda.plan_session(request.user, **form.values())
+        return Response(agenda.entry(planned), status=status.HTTP_201_CREATED)
+
+
+class TrainerPlannedSessionView(APIView):
+    """Ver, cambiar (PATCH con el formulario completo) o cancelar (DELETE) una sesión programada."""
+
+    permission_classes = [IsTrainer]
+
+    def get_object(self, request, pk):
+        from agenda.models import PlannedSession
+        planned = PlannedSession.objects.for_user(request.user).filter(pk=pk, status='planned').first()
+        if planned is None:
+            raise NotFound('Esta sesión ya no está en la agenda.')
+        return planned
+
+    def get(self, request, pk):
+        from agenda import services as agenda
+        return Response(agenda.entry(self.get_object(request, pk)))
+
+    def patch(self, request, pk):
+        from agenda import services as agenda
+        from agenda.forms import PlannedSessionForm
+        planned = self.get_object(request, pk)
+        form = PlannedSessionForm(_form_data(request.data), user=request.user, instance=planned)
+        if not form.is_valid():
+            raise _planned_form_errors(form)
+        values = form.values()
+        values['session_type'] = values['session_type'] or agenda.default_type(values['clients'])
+        agenda.update_planned(planned, **values)
+        return Response(agenda.entry(planned))
+
+    def delete(self, request, pk):
+        from agenda import services as agenda
+        agenda.cancel_planned(self.get_object(request, pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TrainerPlannedDoneView(TrainerPlannedSessionView):
+    """La persona ha venido: se marca hecha y se descuenta del bono."""
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        from agenda import services as agenda
+        try:
+            sessions = agenda.complete_planned(self.get_object(request, pk), request.user)
+        except NoSessionsLeft as exc:
+            names = ', '.join(exc.names)
+            verb = 'no tiene' if len(exc.names) == 1 else 'no tienen'
+            raise ValidationError(f'{names} {verb} sesiones disponibles.') from None
+        return Response({'sessions': [str(s.pk) for s in sessions]}, status=status.HTTP_201_CREATED)
+
+
+class TrainerGoogleCalendarView(APIView):
+    """Estado de la conexión con Google Calendar, enlace para conectar (GET) y desconectar (DELETE)."""
+
+    permission_classes = [IsTrainer]
+
+    def get(self, request):
+        from agenda import services as agenda
+        from agenda.views import app_connect_url
+        data = agenda.connection_status(request.user)
+        data['connect_url'] = app_connect_url(request, request.user) if data['enabled'] else None
+        return Response(data)
+
+    def delete(self, request):
+        from agenda import services as agenda
+        from agenda.models import GoogleCalendarConnection
+        connection = GoogleCalendarConnection.objects.filter(user=request.user).first()
+        if connection is not None:
+            agenda.disconnect(connection)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _form_data(data):
+    """El JSON de la app, con forma de formulario (las listas como QueryDict)."""
+    from django.http import QueryDict
+    qd = QueryDict(mutable=True)
+    for key, value in data.items():
+        if isinstance(value, list):
+            qd.setlist(key, [str(v) for v in value])
+        elif value is not None:
+            qd[key] = str(value)
+    return qd
