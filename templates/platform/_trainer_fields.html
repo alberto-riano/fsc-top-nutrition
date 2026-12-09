@@ -4,4 +4,6 @@
     {% include "platform/_field.html" with field=form.email %}
     {% include "platform/_field.html" with field=form.phone %}
 </div>
-{% if form.is_center_admin %}<label class="mt-4 flex items-start gap-2.5 text-sm text-gray-700">{{ form.is_center_admin }}<span><span class="font-medium">{{ form.is_center_admin.label }}</span><span class="block text-xs text-gray-500">{{ form.is_center_admin.help_text }}</span></span></label>{% endif %}
+{% if form.is_center_admin %}<div class="mt-4">{% include "platform/_check.html" with field=form.is_center_admin %}</div>{% endif %}
+{% if form.simple_passwords %}<div class="mt-4">{% include "platform/_check.html" with field=form.simple_passwords %}</div>{% endif %}
+<div class="mt-4">{% include "platform/_field.html" with field=form.password %}</div>

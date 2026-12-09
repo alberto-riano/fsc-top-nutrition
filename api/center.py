@@ -104,12 +104,13 @@ class TeamView(APIView):
         return Response(TeamMemberSerializer(members(request.user.center_id), many=True, context={'request': request}).data)
 
     def post(self, request):
-        serializer = TeamMemberCreateSerializer(data=request.data)
+        serializer = TeamMemberCreateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         member = create_trainer(request.user.center, **serializer.validated_data)
         return Response({
             'member': TeamMemberSerializer(member, context={'request': request}).data,
-            'invite': trainer_invite(request, member),
+            # Con contraseña ya puede entrar: no hace falta invitación.
+            'invite': None if member.has_usable_password() else trainer_invite(request, member),
         }, status=status.HTTP_201_CREATED)
 
 

@@ -51,6 +51,7 @@ class ClientForm(forms.ModelForm):
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         self.fields['trainer'].queryset = team(user.center_id).filter(is_active=True)
         self.fields['trainer'].label_from_instance = lambda u: u.display_name
         self.fields['trainer'].empty_label = 'Sin asignar'
@@ -96,8 +97,16 @@ class ClientForm(forms.ModelForm):
     def clean_initial_password(self):
         pwd = self.cleaned_data.get('initial_password', '')
         if pwd:
-            validate_password(pwd)
+            validate_password(pwd, self._password_user())
         return pwd
+
+    def _password_user(self):
+        """Para las reglas de la contraseña: el cliente que se edita o, en un alta, uno a medias del centro."""
+        if getattr(self, '_editing', False):
+            return self.instance.user
+        data = self.cleaned_data
+        return User(center=self.user.center, email=data.get('email', ''),
+                    first_name=data.get('first_name', ''), last_name=data.get('last_name', ''))
 
     def clean(self):
         cleaned = super().clean()

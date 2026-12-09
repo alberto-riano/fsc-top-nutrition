@@ -3,7 +3,7 @@
 {% block mobile_title %}Nuevo centro{% endblock %}
 {% block crumbs %}{% url 'platform:centers' as href %}{% include "platform/_crumb.html" with label="Centros" %}{% endblock %}
 {% block page_title %}Nuevo centro{% endblock %}
-{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Al crearlo tendrás la invitación para su primer entrenador.</p>{% endblock %}
+{% block page_subtitle %}<p class="mt-1 text-sm text-gray-500">Al crearlo tendrás la invitación para su primer entrenador, salvo que le pongas tú la contraseña.</p>{% endblock %}
 {% block content %}
 <form method="post" class="max-w-xl space-y-6">{% csrf_token %}
     <section class="card p-5 sm:p-6">{% include "platform/_field.html" with field=form.name %}</section>

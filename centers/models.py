@@ -35,6 +35,12 @@ class Center(models.Model):
     hours = models.JSONField('Horario', default=list, blank=True)
     address = models.CharField('Dirección', max_length=255, blank=True)
     support_email = models.EmailField('Email de contacto', blank=True)
+    # Deja poner cualquier contraseña («fer»): cómodo para dar de alta a la gente
+    # con una contraseña que luego cambie. Al entrar con una así, se le avisa.
+    simple_passwords = models.BooleanField(
+        'Contraseñas sencillas', default=False,
+        help_text='Vale cualquier contraseña, aunque sea corta. A quien entre con una así se le '
+                  'recomienda cambiarla.')
 
     created_at = models.DateTimeField('Creado', auto_now_add=True)
     updated_at = models.DateTimeField('Actualizado', auto_now=True)

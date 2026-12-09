@@ -27,6 +27,8 @@ User = get_user_model()
 PALETTE = ['#e11d48', '#dc2626', '#ea580c', '#d97706', '#ca8a04', '#65a30d', '#16a34a', '#0d9488',
            '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#475569', '#171717']
 
+PASSWORD_SET = '{name} ya puede entrar con su email y la contraseña que le has puesto.'
+
 
 def center_logo(request, slug):
     """El logo es público: es la marca del centro."""
@@ -80,6 +82,10 @@ def center_create(request):
     form = CenterCreateForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         center, trainer = services.create_center(**form.cleaned_data)
+        if trainer.has_usable_password():
+            messages.success(request, f'«{center.name}» ya está creado. {trainer.first_name} ya puede entrar '
+                                      'con su email y la contraseña que le has puesto.')
+            return redirect('platform:center', pk=center.pk)
         messages.success(request, f'«{center.name}» ya está creado. Manda la invitación a {trainer.first_name}.')
         return redirect('platform:trainer_invite', pk=trainer.pk)
     return render(request, 'platform/center_create.html', {'form': form, 'nav': 'centers'})
@@ -141,9 +147,12 @@ def center_customize(request, pk):
 @platform_required
 def trainer_create(request, pk):
     center = get_object_or_404(Center, pk=pk)
-    form = TeamMemberForm(request.POST or None)
+    form = TeamMemberForm(request.POST or None, center=center)
     if request.method == 'POST' and form.is_valid():
         trainer = services.create_trainer(center, **form.cleaned_data)
+        if trainer.has_usable_password():
+            messages.success(request, PASSWORD_SET.format(name=trainer.first_name))
+            return redirect('platform:center', pk=center.pk)
         messages.success(request, f'{trainer.first_name} ya tiene cuenta. Mándale la invitación.')
         return redirect('platform:trainer_invite', pk=trainer.pk)
     return render(request, 'platform/trainer_form.html', {'center': center, 'form': form, 'nav': 'centers'})
@@ -205,9 +214,12 @@ def my_team(request):
 
 @manager_required
 def my_team_add(request):
-    form = TeamMemberForm(request.POST or None)
+    form = TeamMemberForm(request.POST or None, center=request.user.center)
     if request.method == 'POST' and form.is_valid():
         member = services.create_trainer(request.user.center, **form.cleaned_data)
+        if member.has_usable_password():
+            messages.success(request, PASSWORD_SET.format(name=member.first_name))
+            return redirect('center:team')
         messages.success(request, f'{member.first_name} ya tiene cuenta. Mándale la invitación.')
         return redirect('center:team_invite', pk=member.pk)
     return render(request, 'center/member_form.html', {'form': form})

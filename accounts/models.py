@@ -46,6 +46,10 @@ class User(AbstractUser):
     health_consent_version = models.CharField('Versión del consentimiento', max_length=20, blank=True)
     health_consent_guardian = models.BooleanField('Lo dio su tutor', default=False)
 
+    # Su contraseña no pasaría las reglas normales (accounts/passwords.py). Se
+    # calcula al ponerla y al entrar, que es cuando se conoce.
+    password_weak = models.BooleanField('Contraseña sencilla', default=False)
+
     phone = models.CharField('Teléfono', max_length=20, blank=True)
     avatar = models.ImageField('Foto', upload_to='avatars/', blank=True)
 
@@ -69,6 +73,12 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
+
+    def set_password(self, raw_password):
+        super().set_password(raw_password)
+        if raw_password is not None:
+            from .passwords import is_weak
+            self.password_weak = is_weak(raw_password, self)
 
     @property
     def is_trainer(self):

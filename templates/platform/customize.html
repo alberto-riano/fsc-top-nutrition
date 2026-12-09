@@ -76,6 +76,10 @@
                 {% endfor %}
             </div>
         </section>
+        <section class="card space-y-3 p-5 sm:p-6">
+            <h2 class="section-title">Acceso</h2>
+            {% include "platform/_check.html" with field=form.simple_passwords %}
+        </section>
         <div class="flex justify-end gap-2"><a href="{{ back_url }}" class="btn-ghost">Cancelar</a><button class="btn-primary">Guardar</button></div>
     </div>
 

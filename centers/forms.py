@@ -5,6 +5,8 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
+from accounts.passwords import check_new
+
 from .hours import DAYS, clean_day
 from .models import Center
 
@@ -29,12 +31,29 @@ class TrainerForm(StyledMixin, forms.Form):
     email = forms.EmailField(label='Email', help_text='Con él entra en la web y en la app.')
     phone = forms.CharField(label='Teléfono', max_length=20, required=False,
                             help_text='Para mandarle la invitación por WhatsApp.')
+    password = forms.CharField(
+        label='Contraseña', required=False, widget=forms.PasswordInput(render_value=True),
+        help_text='Opcional. Vacía, le mandas una invitación y la elige él.')
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('Ya hay una cuenta con este email.')
         return email
+
+    def password_center(self):
+        """El centro cuyas reglas de contraseña se aplican."""
+        raise NotImplementedError
+
+    def clean(self):
+        data = super().clean()
+        if data.get('password'):
+            try:
+                check_new(data['password'], center=self.password_center(), email=data.get('email', ''),
+                          first_name=data.get('first_name', ''), last_name=data.get('last_name', ''))
+            except forms.ValidationError as exc:
+                self.add_error('password', exc)
+        return data
 
 
 class TeamMemberForm(TrainerForm):
@@ -43,9 +62,28 @@ class TeamMemberForm(TrainerForm):
         help_text='Equipo, altas y bajas, bonos y personalización.',
         widget=forms.CheckboxInput)
 
+    def __init__(self, *args, center, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.center = center
+        if center.simple_passwords:
+            self.fields['password'].help_text = (
+                'Opcional, y vale cualquiera: al entrar le recomendaremos cambiarla. '
+                'Vacía, le mandas una invitación y la elige él.')
+
+    def password_center(self):
+        return self.center
+
 
 class CenterCreateForm(TrainerForm):
     name = forms.CharField(label='Nombre del centro', max_length=120)
+    simple_passwords = forms.BooleanField(
+        label=Center._meta.get_field('simple_passwords').verbose_name, required=False,
+        help_text=Center._meta.get_field('simple_passwords').help_text, widget=forms.CheckboxInput)
+
+    field_order = ['name', 'first_name', 'last_name', 'email', 'phone', 'simple_passwords', 'password']
+
+    def password_center(self):
+        return Center(simple_passwords=self.cleaned_data.get('simple_passwords', False))
 
 
 class CenterForm(StyledMixin, forms.ModelForm):
@@ -56,7 +94,7 @@ class CenterForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Center
         fields = ['name', 'tagline', 'logo', 'brand_color', 'phone', 'support_email', 'website',
-                  'address', 'maps_url', 'rating']
+                  'address', 'maps_url', 'rating', 'simple_passwords']
         widgets = {'brand_color': forms.HiddenInput, 'logo': forms.FileInput(attrs={'accept': 'image/png,image/jpeg,image/webp'})}
 
     def __init__(self, *args, **kwargs):

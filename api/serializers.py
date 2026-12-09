@@ -1,11 +1,11 @@
 from datetime import date
 
-from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from accounts import consent
+from accounts import consent, passwords
 from accounts.models import DeviceToken, User
 from centers.models import Center
 from bonos.models import Bono, Session
@@ -20,6 +20,17 @@ from plans.models import Plan, PlanProduct, Product
 from plans.services import pdf_url
 
 
+def validate_new_password(attrs, center):
+    """La contraseña de un alta, con las reglas de su centro (accounts/passwords.py)."""
+    if not attrs.get('password'):
+        return
+    try:
+        passwords.check_new(attrs['password'], center=center, email=attrs.get('email', ''),
+                            first_name=attrs.get('first_name', ''), last_name=attrs.get('last_name', ''))
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({'password': list(exc.messages)})
+
+
 class CenterSerializer(serializers.ModelSerializer):
     """La marca y la ficha del centro, con las que la app se personaliza."""
 
@@ -31,7 +42,7 @@ class CenterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Center
         fields = ('id', 'name', 'slug', 'tagline', 'logo_url', 'theme', 'phone', 'website', 'maps_url',
-                  'address', 'support_email', 'rating', 'hours')
+                  'address', 'support_email', 'rating', 'hours', 'simple_passwords')
 
     def get_logo_url(self, obj):
         request = self.context.get('request')
@@ -48,7 +59,8 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role',
-                  'display_name', 'is_trainer', 'is_manager', 'center', 'consent')
+                  'display_name', 'is_trainer', 'is_manager', 'center', 'consent', 'password_weak')
+        read_only_fields = ('password_weak',)
 
     def get_consent(self, obj):
         """Solo a los clientes: lo que se les pide y si ya lo dieron."""
@@ -507,17 +519,13 @@ class TrainerClientCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError('Ya hay una cuenta con este email.')
         return value
 
-    def validate_password(self, value):
-        if value:
-            validate_password(value)
-        return value
-
     def validate_birth_date(self, value):
         if value and value > date.today():
             raise serializers.ValidationError('La fecha de nacimiento no puede ser futura.')
         return value
 
     def validate(self, attrs):
+        validate_new_password(attrs, self.context['request'].user.center)
         if attrs['profile_type'] == ClientProfile.PROFILE_FUTBOLISTA:
             errors = {}
             if not attrs.get('birth_date'):
@@ -623,12 +631,17 @@ class TeamMemberCreateSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     is_center_admin = serializers.BooleanField(required=False, default=False)
+    password = serializers.CharField(required=False, allow_blank=True, write_only=True, default='')
 
     def validate_email(self, value):
         value = value.strip().lower()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError('Ya hay una cuenta con este email.')
         return value
+
+    def validate(self, attrs):
+        validate_new_password(attrs, self.context['request'].user.center)
+        return attrs
 
 
 class TrainerPlanSerializer(serializers.ModelSerializer):

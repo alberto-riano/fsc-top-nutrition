@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
@@ -101,6 +103,29 @@ class ConsentView(APIView):
     def delete(self, request):
         consent.withdraw(request.user)
         return Response(UserSerializer(request.user, context={'request': request}).data)
+
+
+class PasswordView(APIView):
+    """Cambiar la propia contraseña: la actual y la nueva, con las reglas de su centro."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
+
+    def post(self, request):
+        user = request.user
+        if not user.check_password(request.data.get('current_password') or ''):
+            return Response({'current_password': ['La contraseña actual no es correcta.']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        new = request.data.get('new_password') or ''
+        if not new:
+            return Response({'new_password': ['Escribe la nueva contraseña.']}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(new, user)
+        except DjangoValidationError as exc:
+            return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(new)
+        user.save(update_fields=['password', 'password_weak'])
+        return Response(UserSerializer(user, context={'request': request}).data)
 
 
 class AccountDeleteView(APIView):

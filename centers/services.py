@@ -25,19 +25,25 @@ def unique_slug(name):
     return slug
 
 
-def create_trainer(center, *, first_name, last_name, email, phone, is_center_admin=False):
-    """Entrenador sin contraseña: la elige él desde su invitación."""
+def create_trainer(center, *, first_name, last_name, email, phone, is_center_admin=False, password=''):
+    """
+    Sin contraseña, la elige él desde su invitación. Con una, ya puede entrar
+    (con una sencilla, la app le recomienda cambiarla).
+    """
     user = User(
-        username=f'entrenador-{uuid.uuid4().hex[:12]}', role='admin', center=center, is_active=False,
+        username=f'entrenador-{uuid.uuid4().hex[:12]}', role='admin', center=center, is_active=bool(password),
         first_name=first_name, last_name=last_name, email=email, phone=phone, is_center_admin=is_center_admin)
-    user.set_unusable_password()
+    if password:
+        user.set_password(password)
+    else:
+        user.set_unusable_password()
     user.save()
     return user
 
 
 @transaction.atomic
-def create_center(*, name, **trainer):
-    center = Center.objects.create(name=name, slug=unique_slug(name))
+def create_center(*, name, simple_passwords=False, **trainer):
+    center = Center.objects.create(name=name, slug=unique_slug(name), simple_passwords=simple_passwords)
     return center, create_trainer(center, is_center_admin=True, **trainer)
 
 

@@ -109,3 +109,118 @@ class HealthConsentTests(TestCase):
         self.client.post(link, {**data, 'health_consent': 'on'})
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active and self.user.health_consent_at)
+
+
+class SimplePasswordTests(TestCase):
+    """Un centro puede aceptar cualquier contraseña; a quien entra con una sencilla se le avisa."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.center = make_center()
+        self.manager = User.objects.create_user(
+            center=self.center, username='m', email='m@x.com', password='Clave-Larga-2026', role='admin',
+            is_center_admin=True)
+        self.api = APIClient()
+        self.api.force_authenticate(self.manager)
+
+    def relax(self, value=True):
+        self.center.simple_passwords = value
+        self.center.save(update_fields=['simple_passwords'])
+
+    def new_client(self, password):
+        return self.api.post('/api/v1/trainer/clients/', {
+            'first_name': 'Fer', 'email': 'fer@x.com', 'password': password}, format='json')
+
+    def test_normal_center_rejects_a_short_password(self):
+        resp = self.new_client('fer')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('password', resp.data)
+
+    def test_simple_center_accepts_any_and_marks_it_weak(self):
+        self.relax()
+        self.assertEqual(self.new_client('fer').status_code, 201)
+        fer = User.objects.get(email='fer@x.com')
+        self.assertTrue(fer.check_password('fer'))
+        self.assertTrue(fer.password_weak)
+
+    def test_a_strong_password_is_not_weak(self):
+        self.relax()
+        self.new_client('Otra-Clave-Larga-77')
+        self.assertFalse(User.objects.get(email='fer@x.com').password_weak)
+
+    def test_login_remembers_if_it_is_weak(self):
+        from rest_framework.test import APIClient
+        self.relax()
+        self.new_client('fer')
+        User.objects.filter(email='fer@x.com').update(password_weak=False)  # cuentas de antes del cambio
+        anon = APIClient()
+        token = anon.post('/api/v1/auth/login/', {'email': 'fer@x.com', 'password': 'fer'}, format='json').data
+        anon.credentials(HTTP_AUTHORIZATION=f'Bearer {token["access"]}')
+        self.assertTrue(anon.get('/api/v1/me/').data['password_weak'])
+
+    def test_change_password_from_the_app(self):
+        url = '/api/v1/me/password/'
+        bad = self.api.post(url, {'current_password': 'nope', 'new_password': 'Nueva-Clave-99'}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        short = self.api.post(url, {'current_password': 'Clave-Larga-2026', 'new_password': 'abc'}, format='json')
+        self.assertIn('new_password', short.data)
+        self.relax()
+        ok = self.api.post(url, {'current_password': 'Clave-Larga-2026', 'new_password': 'abc'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertTrue(ok.data['password_weak'])
+        self.manager.refresh_from_db()
+        self.assertTrue(self.manager.check_password('abc'))
+
+    def test_trainer_with_a_password_needs_no_invite(self):
+        self.relax()
+        resp = self.api.post('/api/v1/trainer/team/', {
+            'first_name': 'Sebas', 'email': 'sebas@x.com', 'password': 'sebas'}, format='json')
+        self.assertEqual(resp.status_code, 201)
+        self.assertIsNone(resp.data['invite'])
+        self.assertTrue(self.client.login(username='sebas@x.com', password='sebas'))
+
+    def test_trainer_without_a_password_gets_the_invite(self):
+        resp = self.api.post('/api/v1/trainer/team/', {'first_name': 'Sebas', 'email': 'sebas@x.com'}, format='json')
+        self.assertIsNotNone(resp.data['invite'])
+        self.assertFalse(User.objects.get(email='sebas@x.com').is_active)
+
+    def test_web_team_form_follows_the_center(self):
+        self.client.force_login(self.manager)
+        data = {'first_name': 'Sebas', 'email': 'sebas@x.com', 'password': 'sebas'}
+        resp = self.client.post(reverse('center:team_add'), data)
+        self.assertEqual(resp.status_code, 200)  # rechazada: el centro pide contraseñas normales
+        self.relax()
+        resp = self.client.post(reverse('center:team_add'), data)
+        self.assertRedirects(resp, reverse('center:team'))
+        self.assertTrue(User.objects.get(email='sebas@x.com').is_active)
+
+    def test_platform_creates_a_center_with_simple_passwords(self):
+        boss = User.objects.create_superuser(username='p', email='p@x.com', password='Clave-Larga-2026')
+        self.client.force_login(boss)
+        resp = self.client.post(reverse('platform:center_create'), {
+            'name': 'Box Norte', 'first_name': 'Fer', 'email': 'fer@x.com',
+            'simple_passwords': 'on', 'password': 'fer'})
+        fer = User.objects.get(email='fer@x.com')
+        self.assertRedirects(resp, reverse('platform:center', args=[fer.center_id]))
+        self.assertTrue(fer.center.simple_passwords)
+        self.assertTrue(fer.is_center_admin and fer.is_active)
+
+    def test_invite_accepts_a_simple_password_in_a_simple_center(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        self.relax()
+        sebas = User.objects.create_user(center=self.center, username='s', email='s@x.com', role='admin')
+        sebas.set_unusable_password()
+        sebas.save()
+        url = reverse('accounts:accept_invite', args=[
+            urlsafe_base64_encode(force_bytes(sebas.pk)), default_token_generator.make_token(sebas)])
+        self.client.post(url, {'new_password1': 'seb', 'new_password2': 'seb'})
+        sebas.refresh_from_db()
+        self.assertTrue(sebas.check_password('seb'))
+
+    def test_web_login_warns_about_a_weak_password(self):
+        self.relax()
+        self.new_client('fer')
+        resp = self.client.post(reverse('accounts:login'), {'username': 'fer@x.com', 'password': 'fer'}, follow=True)
+        self.assertContains(resp, 'Tu contraseña es muy sencilla')

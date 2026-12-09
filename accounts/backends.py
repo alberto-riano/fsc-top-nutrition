@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
+from django.contrib.auth.hashers import make_password
 
 
 class EmailBackend(ModelBackend):
@@ -19,10 +20,20 @@ class EmailBackend(ModelBackend):
             user = UserModel.objects.get(email__iexact=email)
         except UserModel.DoesNotExist:
             # Ejecuta el hasher para no revelar por tiempo si el email existe.
-            UserModel().set_password(password)
+            make_password(password)
             return None
         except UserModel.MultipleObjectsReturned:
             return None
         if user.check_password(password) and self.user_can_authenticate(user):
+            self._remember_strength(user, password)
             return user
         return None
+
+    @staticmethod
+    def _remember_strength(user, password):
+        """Al entrar se sabe la contraseña: se anota si es sencilla, para recomendar cambiarla."""
+        from .passwords import is_weak
+        weak = is_weak(password, user)
+        if weak != user.password_weak:
+            user.password_weak = weak
+            user.save(update_fields=['password_weak'])
