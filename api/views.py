@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count
 from rest_framework import generics, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -13,6 +13,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts import consent
 from accounts.deletion import delete_account, is_last_manager
+from accounts.services import send_push_to_user
 from bonos.models import Bono
 from bonos.services import NoSessionsLeft, center_calendar, register_sessions
 from clients import questionnaire as questionnaire_service
@@ -220,11 +221,53 @@ class BonoListView(ClientProfileMixin, generics.ListAPIView):
         )
 
 
-class BodyMeasurementListView(ClientProfileMixin, generics.ListAPIView):
+class BodyMeasurementListView(ClientProfileMixin, generics.ListCreateAPIView):
+    """
+    Sus mediciones. El cliente también puede añadir una, pero solo subiendo el
+    informe de la báscula: los datos salen de ahí y su entrenador lo ve.
+    """
+
     serializer_class = BodyMeasurementSerializer
 
     def get_queryset(self):
         return BodyMeasurement.objects.filter(client=self.get_client_profile())
+
+    def perform_create(self, serializer):
+        profile = self.get_client_profile()
+        if not profile.shows_body_composition:
+            raise PermissionDenied('Tu entrenador no lleva tu composición corporal.')
+        if not self.request.FILES.get('report'):
+            raise ValidationError({'report': 'Sube el informe de la báscula.'})
+        measurement = serializer.save(client=profile)
+        if profile.trainer_id:
+            send_push_to_user(
+                profile.trainer,
+                title='Nuevo informe de la báscula',
+                body=f'{profile.full_name} ha subido su informe: {measurement.weight_kg} kg.',
+                data={'type': 'body_report', 'client_id': str(profile.pk)},
+            )
+
+
+class MyBodyReportReadView(ClientProfileMixin, APIView):
+    """Lee el informe que sube el cliente y devuelve los datos para que los confirme."""
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        if not self.get_client_profile().shows_body_composition:
+            raise PermissionDenied('Tu entrenador no lleva tu composición corporal.')
+        return _read_report(request)
+
+
+def _read_report(request):
+    uploaded = request.FILES.get('report')
+    if not uploaded:
+        raise ValidationError({'report': 'Elige el informe.'})
+    try:
+        values = scale_report.read(uploaded.read())
+    except scale_report.ReportError as exc:
+        raise ValidationError({'report': str(exc)}) from exc
+    return Response(scale_report.as_json(values))
 
 
 class CircumferenceListView(ClientProfileMixin, generics.ListAPIView):
@@ -350,14 +393,7 @@ class TrainerBodyReportReadView(TrainerClientMixin, APIView):
 
     def post(self, request, client_pk):
         self.get_client()
-        uploaded = request.FILES.get('report')
-        if not uploaded:
-            raise ValidationError({'report': 'Elige el informe.'})
-        try:
-            values = scale_report.read(uploaded.read())
-        except scale_report.ReportError as exc:
-            raise ValidationError({'report': str(exc)}) from exc
-        return Response(scale_report.as_json(values))
+        return _read_report(request)
 
 
 class TrainerCircumferenceListCreateView(TrainerClientMixin, generics.ListCreateAPIView):

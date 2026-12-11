@@ -112,7 +112,9 @@ class OcrTests(SimpleTestCase):
         self.assertEqual(values['muscle_mass_pct'], Decimal('46.1'))
 
 
-class ReportUploadTests(CenterTestCase):
+class MediaTestCase(CenterTestCase):
+    """Los archivos subidos van a una carpeta temporal."""
+
     def setUp(self):
         super().setUp()
         self.media = tempfile.mkdtemp()
@@ -124,6 +126,9 @@ class ReportUploadTests(CenterTestCase):
 
     def upload(self, name='informe.png', content=None):
         return SimpleUploadedFile(name, content or png_bytes(), content_type='image/png')
+
+
+class ReportUploadTests(MediaTestCase):
 
     def test_read_report_returns_the_values_to_review(self):
         values = scale_report.parse(OCR)
@@ -187,3 +192,36 @@ class ReportUploadTests(CenterTestCase):
         m = self.a.profile.body_measurements.latest('created_at')
         self.assertTrue(m.report)
         self.assertEqual(m.report_data, {})
+
+
+class ClientUploadTests(MediaTestCase):
+    """El cliente sube su informe desde la galería, confirma los datos y se guarda."""
+
+    def test_client_reads_and_saves_their_report(self):
+        api = self.a.api(self.a.client_user)
+        values = scale_report.parse(OCR)
+        with mock.patch.object(scale_report, 'read', return_value=values):
+            read = api.post('/api/v1/metrics/body/read-report/', {'report': self.upload()}, format='multipart')
+        self.assertEqual(read.status_code, 200, read.content)
+        self.assertEqual(read.json()['body_fat_pct'], 19.3)
+
+        with mock.patch.object(scale_report, 'read', return_value=values), \
+                mock.patch('api.views.send_push_to_user') as push:
+            res = api.post('/api/v1/metrics/body/', {
+                'date': '2026-12-04', 'weight_kg': '83.2', 'body_fat_pct': '19.3', 'report': self.upload(),
+            }, format='multipart')
+        self.assertEqual(res.status_code, 201, res.content)
+        m = BodyMeasurement.objects.get(pk=res.json()['id'])
+        self.assertEqual(m.client, self.a.profile)
+        self.assertTrue(m.report)
+        if self.a.profile.trainer_id:
+            push.assert_called_once()
+
+    def test_client_cannot_add_measurements_without_a_report(self):
+        res = self.a.api(self.a.client_user).post('/api/v1/metrics/body/', {'weight_kg': '70'}, format='multipart')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(self.a.profile.body_measurements.filter(weight_kg=70).count(), 1)  # solo la de antes
+
+    def test_trainer_has_no_client_upload(self):
+        res = self.a.api().post('/api/v1/metrics/body/read-report/', {'report': self.upload()}, format='multipart')
+        self.assertEqual(res.status_code, 403)
