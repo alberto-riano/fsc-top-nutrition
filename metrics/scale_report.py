@@ -255,3 +255,41 @@ def as_json(values):
         else:
             out[key] = value
     return out
+
+
+# --- Subida por el cliente desde una página web (apps sin acceso a la galería) ---
+
+UPLOAD_SALT = 'metrics.client-upload'
+UPLOAD_MAX_AGE = 30 * 60
+
+
+def upload_url(profile, request=None):
+    """Enlace firmado (30 min) a la página donde el cliente sube su informe sin sesión."""
+    from django.core import signing
+    from django.urls import reverse
+
+    path = reverse('metrics:client_upload', kwargs={'token': signing.dumps(str(profile.pk), salt=UPLOAD_SALT)})
+    return request.build_absolute_uri(path) if request else path
+
+
+def read_upload_token(token):
+    from django.core import signing
+
+    try:
+        return signing.loads(token, salt=UPLOAD_SALT, max_age=UPLOAD_MAX_AGE)
+    except signing.BadSignature:
+        return None
+
+
+def notify_trainer(profile, measurement):
+    """Avisa al entrenador de que su cliente ha subido un informe."""
+    if not profile.trainer_id:
+        return
+    from accounts.services import send_push_to_user
+
+    send_push_to_user(
+        profile.trainer,
+        title='Nuevo informe de la báscula',
+        body=f'{profile.full_name} ha subido su informe: {measurement.weight_kg} kg.',
+        data={'type': 'body_report', 'client_id': str(profile.pk)},
+    )

@@ -6,6 +6,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import trainer_required
@@ -216,3 +217,64 @@ def test_type_delete(request, pk):
         test.delete()
         messages.success(request, f'«{test.name}» eliminada.')
     return redirect('metrics:test_types')
+
+
+# --- Subida del informe por el cliente desde el navegador del móvil ---
+# La app 1.0.1 no puede abrir la galería; abre esta página con un enlace firmado
+# (sin sesión) y el navegador sí deja elegir de Fotos.
+
+UPLOAD_FIELDS = ('date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct', 'water_pct', 'visceral_fat', 'basal_metabolism')
+
+
+def _upload_profile(token):
+    pk = scale_report.read_upload_token(token)
+    if not pk:
+        return None
+    profile = ClientProfile.objects.select_related('user').filter(pk=pk).first()
+    if profile is None or not profile.user.is_active or not profile.shows_body_composition:
+        return None
+    return profile
+
+
+def client_upload(request, token):
+    profile = _upload_profile(token)
+    if profile is None:
+        return render(request, 'metrics/client_upload_invalid.html', status=404)
+    return render(request, 'metrics/client_upload.html', {'profile': profile, 'token': token})
+
+
+@csrf_exempt  # el enlace firmado hace de credencial: no hay sesión ni cookie que proteger
+@require_POST
+def client_upload_read(request, token):
+    if _upload_profile(token) is None:
+        return JsonResponse({'error': 'El enlace ha caducado. Vuelve a abrirlo desde la app.'}, status=403)
+    uploaded = request.FILES.get('report')
+    if not uploaded:
+        return JsonResponse({'error': 'Elige el informe.'}, status=400)
+    try:
+        values = scale_report.read(uploaded.read())
+    except scale_report.ReportError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    if values.get('weight_kg') is None:
+        return JsonResponse({'error': 'No encuentro el peso en el informe.'}, status=400)
+    return JsonResponse(scale_report.as_json(values))
+
+
+@csrf_exempt
+@require_POST
+def client_upload_save(request, token):
+    from api.serializers import BodyMeasurementSerializer
+
+    profile = _upload_profile(token)
+    if profile is None:
+        return JsonResponse({'error': 'El enlace ha caducado. Vuelve a abrirlo desde la app.'}, status=403)
+    if not request.FILES.get('report'):
+        return JsonResponse({'error': 'Elige el informe.'}, status=400)
+    data = {name: request.POST[name] for name in UPLOAD_FIELDS if request.POST.get(name)}
+    data['report'] = request.FILES['report']
+    serializer = BodyMeasurementSerializer(data=data, context={'request': request})
+    if not serializer.is_valid():
+        first = next(iter(serializer.errors.values()))
+        return JsonResponse({'error': str(first[0] if isinstance(first, list) else first)}, status=400)
+    scale_report.notify_trainer(profile, serializer.save(client=profile))
+    return JsonResponse({'ok': True})

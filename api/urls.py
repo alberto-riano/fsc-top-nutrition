@@ -20,6 +20,7 @@ urlpatterns = [
     path('bonos/', views.BonoListView.as_view(), name='bonos'),
     path('metrics/body/', views.BodyMeasurementListView.as_view(), name='body-measurements'),
     path('metrics/body/read-report/', views.MyBodyReportReadView.as_view(), name='my-body-read-report'),
+    path('metrics/body/upload-link/', views.MyBodyReportUploadLinkView.as_view(), name='my-body-upload-link'),
     path('metrics/circumference/', views.CircumferenceListView.as_view(), name='circumference'),
     path('metrics/strength/', views.StrengthPRListView.as_view(), name='strength-prs'),
     path('metrics/endurance/', views.EnduranceTestListView.as_view(), name='endurance-tests'),

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Sube tu informe · {{ SITE_NAME }}{% endblock %}
+{% block extra_css %}
+<style>
+    .upload-info { background: rgb(239 246 255); color: rgb(30 64 175); }
+    .upload-ok { background: rgb(16 185 129 / 0.15); color: rgb(5 150 105); }
+    .upload-preview { max-height: 14rem; }
+</style>
+{% endblock %}
+{% block public_content %}
+{# Se abre desde la app: el cliente elige la foto o el PDF, ve los datos y confirma. #}
+<div class="min-h-screen px-4 py-8" x-data="clientUpload('{% url 'metrics:client_upload_read' token %}', '{% url 'metrics:client_upload_save' token %}')">
+    <div class="mx-auto max-w-md space-y-5">
+        <div class="text-center">
+            <h1 class="text-2xl font-extrabold tracking-tight text-gray-900">Sube tu informe</h1>
+            <p class="mt-1 text-sm text-gray-500" x-show="state !== 'saved'">Hola, {{ profile.user.first_name|default:profile.full_name }}. Elige la captura o el PDF del informe de tu báscula.</p>
+        </div>
+
+        <template x-if="state === 'saved'">
+            <div class="card p-8 text-center">
+                <div class="upload-ok mx-auto flex h-14 w-14 items-center justify-center rounded-full">
+                    <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <p class="mt-4 text-lg font-bold text-gray-900">Medidas guardadas</p>
+                <p class="mt-1 text-sm text-gray-500">Tu entrenador ya las tiene. Cierra esta ventana para volver a la app.</p>
+            </div>
+        </template>
+
+        <div x-show="state !== 'saved'" class="space-y-5">
+            <label class="card flex cursor-pointer flex-col items-center gap-2 p-6 text-center" style="border: 2px dashed rgb(110 231 183);">
+                <input type="file" accept="image/*,application/pdf" style="display:none" @change="pick($event.target.files[0])" :disabled="busy">
+                <template x-if="preview"><img :src="preview" class="upload-preview rounded-xl object-contain" alt="Informe elegido"></template>
+                <span class="text-base font-semibold text-brand-700" x-text="file ? 'Elegir otro' : 'Elegir de Fotos o Archivos'"></span>
+                <span class="text-xs text-gray-500" x-show="file && !preview" x-text="file && file.name"></span>
+            </label>
+
+            <p x-show="state === 'reading'" x-cloak class="upload-info rounded-2xl p-4 text-sm">Leyendo el informe… tarda unos segundos.</p>
+            <p x-show="error" x-cloak class="rounded-2xl bg-red-50 p-4 text-sm text-red-700" x-text="error"></p>
+
+            <template x-if="values">
+                <div class="space-y-3">
+                    <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Datos del informe<span x-show="values.date" x-text="' · ' + formatDate(values.date)"></span></p>
+                    <div class="card divide-y divide-gray-100 px-5">
+                        <template x-for="row in rows.filter(r => values[r.key] != null)" :key="row.key">
+                            <div class="flex items-center justify-between py-3">
+                                <span class="text-sm text-gray-700" x-text="row.label"></span>
+                                <span class="text-base font-extrabold text-gray-900"><span x-text="formatNumber(values[row.key])"></span> <span class="text-xs font-semibold text-gray-500" x-text="row.unit"></span></span>
+                            </div>
+                        </template>
+                    </div>
+                    <p class="text-xs text-gray-500">Si algo no cuadra con tu informe, elige otra captura más nítida.</p>
+                    <button type="button" class="btn-primary w-full justify-center py-3 text-base" @click="save()" :disabled="busy" x-text="state === 'saving' ? 'Guardando…' : 'Confirmar y guardar'"></button>
+                </div>
+            </template>
+        </div>
+    </div>
+</div>
+<script>
+function clientUpload(readUrl, saveUrl) {
+    return {
+        rows: [
+            { key: 'weight_kg', label: 'Peso', unit: 'kg' },
+            { key: 'body_fat_pct', label: 'Grasa corporal', unit: '%' },
+            { key: 'muscle_mass_pct', label: 'Músculo', unit: '%' },
+            { key: 'water_pct', label: 'Agua', unit: '%' },
+            { key: 'visceral_fat', label: 'Grasa visceral', unit: '' },
+            { key: 'basal_metabolism', label: 'Metabolismo basal', unit: 'kcal' },
+        ],
+        state: 'idle', file: null, preview: null, values: null, error: '',
+        get busy() { return this.state === 'reading' || this.state === 'saving'; },
+        formatNumber(n) { return Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 }); },
+        formatDate(d) { return new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); },
+        async pick(file) {
+            if (!file) return;
+            this.file = file; this.values = null; this.error = '';
+            this.preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+            this.state = 'reading';
+            const body = new FormData(); body.append('report', file);
+            try {
+                const res = await fetch(readUrl, { method: 'POST', body });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                this.values = data; this.state = 'read';
+            } catch (err) {
+                this.error = (err.message || 'No se ha podido leer el informe.') + ' Prueba con una captura nítida del informe completo.';
+                this.state = 'idle';
+            }
+        },
+        async save() {
+            this.state = 'saving'; this.error = '';
+            const body = new FormData();
+            body.append('report', this.file);
+            body.append('date', this.values.date || new Date().toISOString().slice(0, 10));
+            this.rows.forEach((r) => { if (this.values[r.key] != null) body.append(r.key, this.values[r.key]); });
+            try {
+                const res = await fetch(saveUrl, { method: 'POST', body });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                this.state = 'saved';
+            } catch (err) {
+                this.error = err.message || 'No se pudieron guardar. Inténtalo de nuevo.';
+                this.state = 'read';
+            }
+        },
+    };
+}
+</script>
+{% endblock %}

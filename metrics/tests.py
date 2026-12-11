@@ -206,7 +206,7 @@ class ClientUploadTests(MediaTestCase):
         self.assertEqual(read.json()['body_fat_pct'], 19.3)
 
         with mock.patch.object(scale_report, 'read', return_value=values), \
-                mock.patch('api.views.send_push_to_user') as push:
+                mock.patch('accounts.services.send_push_to_user') as push:
             res = api.post('/api/v1/metrics/body/', {
                 'date': '2026-12-04', 'weight_kg': '83.2', 'body_fat_pct': '19.3', 'report': self.upload(),
             }, format='multipart')
@@ -225,3 +225,37 @@ class ClientUploadTests(MediaTestCase):
     def test_trainer_has_no_client_upload(self):
         res = self.a.api().post('/api/v1/metrics/body/read-report/', {'report': self.upload()}, format='multipart')
         self.assertEqual(res.status_code, 403)
+
+
+class ClientWebUploadTests(MediaTestCase):
+    """La página web de subida para la app 1.0.1 (sin galería)."""
+
+    def link(self):
+        res = self.a.api(self.a.client_user).post('/api/v1/metrics/body/upload-link/')
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.json()['url']
+
+    def test_upload_page_reads_and_saves(self):
+        from urllib.parse import urlparse
+        path = urlparse(self.link()).path
+        self.assertEqual(self.client.get(path).status_code, 200)
+        values = scale_report.parse(OCR)
+        with mock.patch.object(scale_report, 'read', return_value=values):
+            read = self.client.post(path + 'leer/', {'report': self.upload()})
+        self.assertEqual(read.status_code, 200, read.content)
+        before = self.a.profile.body_measurements.count()
+        with mock.patch.object(scale_report, 'read', return_value=values), \
+                mock.patch('accounts.services.send_push_to_user'):
+            save = self.client.post(path + 'guardar/', {
+                'date': '2026-12-04', 'weight_kg': '83.2', 'body_fat_pct': '19.3', 'report': self.upload()})
+        self.assertEqual(save.status_code, 200, save.content)
+        self.assertEqual(self.a.profile.body_measurements.count(), before + 1)
+        self.assertTrue(self.a.profile.body_measurements.latest('created_at').report)
+
+    def test_bad_token_is_rejected(self):
+        self.assertEqual(self.client.get('/metricas/subir-informe/nope/').status_code, 404)
+        res = self.client.post('/metricas/subir-informe/nope/guardar/', {'weight_kg': '80', 'report': self.upload()})
+        self.assertEqual(res.status_code, 403)
+
+    def test_trainer_gets_no_link(self):
+        self.assertEqual(self.a.api().post('/api/v1/metrics/body/upload-link/').status_code, 403)

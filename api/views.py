@@ -13,7 +13,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts import consent
 from accounts.deletion import delete_account, is_last_manager
-from accounts.services import send_push_to_user
 from bonos.models import Bono
 from bonos.services import NoSessionsLeft, center_calendar, register_sessions
 from clients import questionnaire as questionnaire_service
@@ -238,14 +237,20 @@ class BodyMeasurementListView(ClientProfileMixin, generics.ListCreateAPIView):
             raise PermissionDenied('Tu entrenador no lleva tu composición corporal.')
         if not self.request.FILES.get('report'):
             raise ValidationError({'report': 'Sube el informe de la báscula.'})
-        measurement = serializer.save(client=profile)
-        if profile.trainer_id:
-            send_push_to_user(
-                profile.trainer,
-                title='Nuevo informe de la báscula',
-                body=f'{profile.full_name} ha subido su informe: {measurement.weight_kg} kg.',
-                data={'type': 'body_report', 'client_id': str(profile.pk)},
-            )
+        scale_report.notify_trainer(profile, serializer.save(client=profile))
+
+
+class MyBodyReportUploadLinkView(ClientProfileMixin, APIView):
+    """
+    Enlace a la página web de subida: las apps sin el módulo de galería (1.0.1)
+    la abren en el navegador, que sí deja elegir de Fotos.
+    """
+
+    def post(self, request):
+        profile = self.get_client_profile()
+        if not profile.shows_body_composition:
+            raise PermissionDenied('Tu entrenador no lleva tu composición corporal.')
+        return Response({'url': scale_report.upload_url(profile, request)})
 
 
 class MyBodyReportReadView(ClientProfileMixin, APIView):
