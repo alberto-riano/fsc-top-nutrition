@@ -59,16 +59,19 @@ def body_read_report(request, client_pk):
     return JsonResponse(scale_report.as_json(values))
 
 
-def _report_response(measurement):
-    """El nombre lo pone scale_report.attach, así que la extensión dice qué es."""
-    mime = scale_report.MIME_BY_EXT.get(measurement.report.name.rsplit('.', 1)[-1]) if measurement.report else None
+def _report_response(request, measurement):
+    """El nombre lo pone scale_report.attach, así que la extensión dice qué es. Con ?descargar, se baja."""
+    ext = measurement.report.name.rsplit('.', 1)[-1] if measurement.report else ''
+    mime = scale_report.MIME_BY_EXT.get(ext)
     if not mime:
         raise Http404
     try:
         handle = measurement.report.open('rb')
     except FileNotFoundError as exc:
         raise Http404 from exc
-    response = FileResponse(handle, content_type=mime, filename=measurement.report.name.split('/')[-1])
+    response = FileResponse(
+        handle, content_type=mime, as_attachment='descargar' in request.GET,
+        filename=f'informe-{measurement.date.isoformat()}.{ext}')
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
@@ -80,12 +83,12 @@ def body_report(request, pk):
     m = get_object_or_404(BodyMeasurement.objects.for_user(request.user).select_related('client'), pk=pk)
     if not (request.user.is_trainer or m.client.user_id == request.user.pk):
         raise PermissionDenied
-    return _report_response(m)
+    return _report_response(request, m)
 
 
 def body_report_file(request, token):
     """Con enlace firmado y que caduca: el que abre la app en el navegador del móvil."""
-    return _report_response(get_object_or_404(BodyMeasurement, pk=scale_report.read_report_token(token)))
+    return _report_response(request, get_object_or_404(BodyMeasurement, pk=scale_report.read_report_token(token)))
 
 
 @trainer_required

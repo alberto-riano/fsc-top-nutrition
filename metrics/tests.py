@@ -208,6 +208,10 @@ class ReportUploadTests(MediaTestCase):
         file = self.client.get(row['report_url'])
         self.assertEqual(file.status_code, 200)
         self.assertEqual(file['Content-Type'], 'image/png')
+        self.assertEqual(row['report_ext'], 'png')
+        self.assertNotIn('attachment', file['Content-Disposition'])
+        saved = self.client.get(f"{row['report_url']}?descargar")
+        self.assertEqual(saved['Content-Disposition'], 'attachment; filename="informe-2026-12-04.png"')
 
         # Desde la web, el cliente sí; otro centro, no.
         self.client.force_login(self.a.client_user)

@@ -163,18 +163,23 @@ class BodyMeasurementSerializer(serializers.ModelSerializer):
     # un enlace firmado: el cliente lo abre desde su app.
     report = serializers.FileField(write_only=True, required=False)
     report_url = serializers.SerializerMethodField()
+    report_ext = serializers.SerializerMethodField()
 
     class Meta:
         model = BodyMeasurement
         fields = (
             'id', 'date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct',
             'water_pct', 'visceral_fat', 'basal_metabolism', 'notes',
-            'report', 'report_url', 'report_data',
+            'report', 'report_url', 'report_ext', 'report_data',
         )
         read_only_fields = ('report_data',)
 
     def get_report_url(self, obj):
         return scale_report.report_url(obj, self.context.get('request'))
+
+    def get_report_ext(self, obj):
+        """'pdf', 'jpg'…: la app enseña la imagen y pone nombre al descargar."""
+        return obj.report.name.rsplit('.', 1)[-1] if obj.report else None
 
     def validate_report(self, uploaded):
         if uploaded.size > scale_report.MAX_BYTES:
