@@ -111,6 +111,54 @@ class OcrTests(SimpleTestCase):
         self.assertEqual(values['weight_kg'], Decimal('83.2'))
         self.assertEqual(values['muscle_mass_pct'], Decimal('46.1'))
 
+    def report(self, width=1131):
+        """Réplica de la plantilla de RENPHO, con los números de un informe que fallaba."""
+        blue, ink = (79, 101, 223), (40, 40, 40)
+        image = Image.new('RGB', (1131, 1599), 'white')
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((46, 215, 653, 252), fill=blue)
+        for x, text in [(253, 'Medida(kg)'), (400, 'Rango óptimo'), (549, 'Evaluación')]:
+            draw.text((x, 224), text, fill='white', font_size=17)
+        # La nota, azul y a la altura de la cabecera: despistaba al buscar la tabla.
+        draw.text((731, 222), '81', fill=blue, font_size=56)
+        rows = [('72.75', '60.60-82.00'), ('8.29', '8.60-17.10'), ('4.30', '3.50-4.30'), ('12.94', '10.40-13.00'),
+                ('47.21', '38.10-47.50'), ('60.15', '48.50-60.50'), ('36.74', '30.60-37.40')]
+        for y, (value, optimal) in zip((272, 311, 349, 387, 426, 464, 501), rows):
+            draw.text((295, y), value, fill=ink, font_size=17, anchor='mm')
+            draw.text((449, y), optimal, fill=ink, font_size=17, anchor='mm')
+        draw.text((820, 144), 'Fecha de la prueba: 2 dic 2026, 18:19:18', fill=ink, font_size=14)
+        draw.text((731, 612), 'IMC: 22.5', fill=ink, font_size=18)
+        draw.text((731, 691), 'Porcentaje de grasa corporal: 11.4 %', fill=ink, font_size=19)
+        for y, label, value in [(1349, 'Grasa visceral', '3'), (1380, 'Tasa Metabolica Basal', '1762 kcal')]:
+            draw.text((731, y), label, fill=ink, font_size=17, anchor='lm')
+            draw.text((1085, y), value, fill=ink, font_size=17, anchor='rm')
+        return image.resize((width, round(1599 * width / 1131)), Image.LANCZOS)
+
+    def test_reads_the_template_at_any_size(self):
+        for width in (700, 1131, 1600, 2262):
+            with self.subTest(width=width):
+                out = io.BytesIO()
+                self.report(width).save(out, 'JPEG', quality=85)
+                values = scale_report.read(out.getvalue())
+                self.assertEqual(values['weight_kg'], Decimal('72.8'))
+                self.assertEqual(values['body_fat_pct'], Decimal('11.4'))
+                self.assertEqual(values['muscle_mass_pct'], Decimal('50.5'))
+                self.assertEqual(values['visceral_fat'], Decimal('3'))
+                self.assertEqual(values['basal_metabolism'], 1762)
+
+    def test_reads_a_transparent_image_with_margins(self):
+        report = self.report().convert('RGBA')
+        canvas = Image.new('RGBA', (1300, 1900), (0, 0, 0, 0))
+        canvas.paste(report, (90, 150))
+        out = io.BytesIO()
+        canvas.save(out, 'PNG')
+        self.assertEqual(scale_report.read(out.getvalue())['weight_kg'], Decimal('72.8'))
+
+    def test_numbers_that_do_not_add_up_are_not_trusted(self):
+        table = dict(zip(scale_report.TABLE_ROWS, map(Decimal, '72.75 8.29 4.30 12.94 47.21 60.15 36.74'.split())))
+        self.assertTrue(scale_report._adds_up(table))
+        self.assertFalse(scale_report._adds_up({**table, 'water_mass': Decimal('41.21')}))
+
 
 class MediaTestCase(CenterTestCase):
     """Los archivos subidos van a una carpeta temporal."""
