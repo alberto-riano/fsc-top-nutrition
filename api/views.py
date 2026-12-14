@@ -401,6 +401,15 @@ class TrainerBodyReportReadView(TrainerClientMixin, APIView):
         return _read_report(request)
 
 
+class TrainerBodyReportUploadLinkView(TrainerClientMixin, APIView):
+    """Enlace a la página web donde el entrenador pega o elige el informe del cliente."""
+
+    permission_classes = [IsTrainer]
+
+    def post(self, request, client_pk):
+        return Response({'url': scale_report.upload_url(self.get_client(), request, trainer=request.user)})
+
+
 class TrainerCircumferenceListCreateView(TrainerClientMixin, generics.ListCreateAPIView):
     permission_classes = [IsTrainer]
     serializer_class = CircumferenceMeasurementSerializer

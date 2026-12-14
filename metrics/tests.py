@@ -257,5 +257,21 @@ class ClientWebUploadTests(MediaTestCase):
         res = self.client.post('/metricas/subir-informe/nope/guardar/', {'weight_kg': '80', 'report': self.upload()})
         self.assertEqual(res.status_code, 403)
 
+    def test_trainer_link_saves_without_notifying(self):
+        from urllib.parse import urlparse
+        url = f'/api/v1/trainer/clients/{self.a.profile.pk}/metrics/body/upload-link/'
+        self.assertEqual(self.a.api(self.a.client_user).post(url).status_code, 403)
+        self.assertEqual(self.b.api().post(url).status_code, 404)
+        path = urlparse(self.a.api().post(url).json()['url']).path
+        self.assertContains(self.client.get(path), 'Pegar informe copiado')
+        before = self.a.profile.body_measurements.count()
+        with mock.patch.object(scale_report, 'read', return_value=scale_report.parse(OCR)), \
+                mock.patch('accounts.services.send_push_to_user') as push:
+            save = self.client.post(path + 'guardar/', {
+                'date': '2026-12-04', 'weight_kg': '83.2', 'report': self.upload()})
+        self.assertEqual(save.status_code, 200, save.content)
+        self.assertEqual(self.a.profile.body_measurements.count(), before + 1)
+        push.assert_not_called()
+
     def test_trainer_gets_no_link(self):
         self.assertEqual(self.a.api().post('/api/v1/metrics/body/upload-link/').status_code, 403)

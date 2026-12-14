@@ -263,22 +263,28 @@ UPLOAD_SALT = 'metrics.client-upload'
 UPLOAD_MAX_AGE = 30 * 60
 
 
-def upload_url(profile, request=None):
-    """Enlace firmado (30 min) a la página donde el cliente sube su informe sin sesión."""
+def upload_url(profile, request=None, trainer=None):
+    """
+    Enlace firmado (30 min) a la página donde se sube el informe de un cliente sin
+    sesión. Con `trainer`, lo sube el entrenador desde la ficha.
+    """
     from django.core import signing
     from django.urls import reverse
 
-    path = reverse('metrics:client_upload', kwargs={'token': signing.dumps(str(profile.pk), salt=UPLOAD_SALT)})
+    payload = {'client': str(profile.pk), 'trainer': str(trainer.pk) if trainer else None}
+    path = reverse('metrics:client_upload', kwargs={'token': signing.dumps(payload, salt=UPLOAD_SALT)})
     return request.build_absolute_uri(path) if request else path
 
 
 def read_upload_token(token):
+    """{'client': pk, 'trainer': pk o None}, o None si no vale o ha caducado."""
     from django.core import signing
 
     try:
-        return signing.loads(token, salt=UPLOAD_SALT, max_age=UPLOAD_MAX_AGE)
+        payload = signing.loads(token, salt=UPLOAD_SALT, max_age=UPLOAD_MAX_AGE)
     except signing.BadSignature:
         return None
+    return payload if isinstance(payload, dict) else None
 
 
 def notify_trainer(profile, measurement):

@@ -1,0 +1,60 @@
+{# «Pegar»: saca del portapapeles la imagen o el PDF que se copió en la app de la báscula. #}
+<script>
+const REPORT_TYPE = /^(image\/|application\/pdf$)/;
+function reportFile(blob, type) {
+    if (blob instanceof File && blob.name) return blob;
+    return new File([blob], 'informe.' + (type === 'application/pdf' ? 'pdf' : type.split('/')[1].replace('jpeg', 'jpg')), { type });
+}
+const isReport = (file) => REPORT_TYPE.test(file.type);
+/**
+ * El pegado «de toda la vida», lanzado desde un botón: en Safari es el único que
+ * entrega un JPEG (la API moderna solo da PNG). Devuelve los archivos pegados, o
+ * null si no se ha pegado nada.
+ */
+function pasteFiles() {
+    const box = document.createElement('div');
+    box.contentEditable = 'true';
+    box.inputMode = 'none';
+    box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;overflow:hidden';
+    document.body.append(box);
+    let files = null;
+    box.addEventListener('paste', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        files = [...event.clipboardData.files];
+    });
+    box.focus({ preventScroll: true });
+    try { document.execCommand('paste'); } finally { box.remove(); }
+    return files;
+}
+/** Para el botón: el navegador pide confirmar con su propio «Pegar». */
+async function readCopiedReport() {
+    const files = pasteFiles();
+    const pasted = files && files.find(isReport);
+    if (pasted) return reportFile(pasted, pasted.type);
+    const isSafari = 'GestureEvent' in window;
+    if (!files && (isSafari || !navigator.clipboard || !navigator.clipboard.read)) {
+        throw new Error('No se ha pegado nada. Copia el informe, toca «Pegar informe copiado» y confirma con el «Pegar» que sale.');
+    }
+    if (!files) {
+        let items;
+        try {
+            items = await navigator.clipboard.read();
+        } catch (err) {
+            throw new Error('El navegador no ha dejado pegar. Prueba con Ctrl+V o elige el archivo.');
+        }
+        for (const item of items) {
+            const type = item.types.find((t) => REPORT_TYPE.test(t));
+            if (type) return reportFile(await item.getType(type), type);
+        }
+    }
+    throw new Error('Lo que has copiado no es una imagen. Si es un PDF, guárdalo en Archivos y elígelo desde ahí.');
+}
+/** Para Ctrl+V / Cmd+V en cualquier parte de la página. */
+function onReportPaste(callback) {
+    window.addEventListener('paste', (event) => {
+        const file = [...(event.clipboardData ? event.clipboardData.files : [])].find(isReport);
+        if (file) { event.preventDefault(); callback(reportFile(file, file.type)); }
+    });
+}
+</script>

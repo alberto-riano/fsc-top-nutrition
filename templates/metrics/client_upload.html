@@ -12,8 +12,8 @@
 <div class="min-h-screen px-4 py-8" x-data="clientUpload('{% url 'metrics:client_upload_read' token %}', '{% url 'metrics:client_upload_save' token %}')">
     <div class="mx-auto max-w-md space-y-5">
         <div class="text-center">
-            <h1 class="text-2xl font-extrabold tracking-tight text-gray-900">Sube tu informe</h1>
-            <p class="mt-1 text-sm text-gray-500" x-show="state !== 'saved'">Hola, {{ profile.user.first_name|default:profile.full_name }}. Elige la captura o el PDF del informe de tu báscula.</p>
+            <h1 class="text-2xl font-extrabold tracking-tight text-gray-900">{% if by_trainer %}Subir informe{% else %}Sube tu informe{% endif %}</h1>
+            <p class="mt-1 text-sm text-gray-500" x-show="state !== 'saved'">{% if by_trainer %}Cliente: {{ profile.full_name }}. Pega o elige el informe de la báscula.{% else %}Hola, {{ profile.user.first_name|default:profile.full_name }}. Pega o elige el informe de tu báscula.{% endif %}</p>
         </div>
 
         <template x-if="state === 'saved'">
@@ -22,7 +22,7 @@
                     <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                 </div>
                 <p class="mt-4 text-lg font-bold text-gray-900">Medidas guardadas</p>
-                <p class="mt-1 text-sm text-gray-500">Tu entrenador ya las tiene. Cierra esta ventana para volver a la app.</p>
+                <p class="mt-1 text-sm text-gray-500">{% if by_trainer %}Ya están en la ficha del cliente.{% else %}Tu entrenador ya las tiene.{% endif %} Cierra esta ventana para volver a la app.</p>
             </div>
         </template>
 
@@ -33,6 +33,7 @@
                 <span class="text-base font-semibold text-brand-700" x-text="file ? 'Elegir otro' : 'Elegir de Fotos o Archivos'"></span>
                 <span class="text-xs text-gray-500" x-show="file && !preview" x-text="file && file.name"></span>
             </label>
+            <button type="button" class="btn-secondary w-full justify-center py-3 text-base" @click="paste()" :disabled="busy">Pegar informe copiado</button>
 
             <p x-show="state === 'reading'" x-cloak class="upload-info rounded-2xl p-4 text-sm">Leyendo el informe… tarda unos segundos.</p>
             <p x-show="error" x-cloak class="rounded-2xl bg-red-50 p-4 text-sm text-red-700" x-text="error"></p>
@@ -55,6 +56,7 @@
         </div>
     </div>
 </div>
+{% include 'metrics/_paste_report.html' %}
 <script>
 function clientUpload(readUrl, saveUrl) {
     return {
@@ -70,8 +72,17 @@ function clientUpload(readUrl, saveUrl) {
         get busy() { return this.state === 'reading' || this.state === 'saving'; },
         formatNumber(n) { return Number(n).toLocaleString('es-ES', { maximumFractionDigits: 1 }); },
         formatDate(d) { return new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); },
+        init() { onReportPaste((file) => this.pick(file)); },
+        async paste() {
+            this.error = '';
+            try {
+                await this.pick(await readCopiedReport());
+            } catch (err) {
+                this.error = err.message;
+            }
+        },
         async pick(file) {
-            if (!file) return;
+            if (!file || this.busy) return;
             this.file = file; this.values = null; this.error = '';
             this.preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
             this.state = 'reading';

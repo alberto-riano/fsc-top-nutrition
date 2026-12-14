@@ -10,6 +10,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import trainer_required
+from accounts.models import User
 from clients.models import ClientProfile
 from .body_map import POINTS, FIELD_NAMES
 from .forms import (
@@ -219,34 +220,41 @@ def test_type_delete(request, pk):
     return redirect('metrics:test_types')
 
 
-# --- Subida del informe por el cliente desde el navegador del móvil ---
-# La app 1.0.1 no puede abrir la galería; abre esta página con un enlace firmado
-# (sin sesión) y el navegador sí deja elegir de Fotos.
+# --- Subida del informe desde el navegador del móvil (cliente o entrenador) ---
+# La app no lleva módulo de portapapeles (ni de galería en la 1.0.1); abre esta
+# página con un enlace firmado (sin sesión) y el navegador sí deja pegar y elegir de Fotos.
 
 UPLOAD_FIELDS = ('date', 'weight_kg', 'body_fat_pct', 'muscle_mass_pct', 'water_pct', 'visceral_fat', 'basal_metabolism')
 
 
-def _upload_profile(token):
-    pk = scale_report.read_upload_token(token)
-    if not pk:
-        return None
-    profile = ClientProfile.objects.select_related('user').filter(pk=pk).first()
+def _upload_target(token):
+    """(cliente, entrenador o None) del enlace; (None, None) si ya no vale."""
+    payload = scale_report.read_upload_token(token)
+    if not payload:
+        return None, None
+    if payload['trainer']:
+        trainer = User.objects.filter(pk=payload['trainer'], is_active=True).first()
+        if trainer is None or not trainer.is_trainer:
+            return None, None
+        return ClientProfile.objects.for_user(trainer).filter(pk=payload['client']).first(), trainer
+    profile = ClientProfile.objects.select_related('user').filter(pk=payload['client']).first()
     if profile is None or not profile.user.is_active or not profile.shows_body_composition:
-        return None
-    return profile
+        return None, None
+    return profile, None
 
 
 def client_upload(request, token):
-    profile = _upload_profile(token)
+    profile, trainer = _upload_target(token)
     if profile is None:
         return render(request, 'metrics/client_upload_invalid.html', status=404)
-    return render(request, 'metrics/client_upload.html', {'profile': profile, 'token': token})
+    return render(request, 'metrics/client_upload.html', {
+        'profile': profile, 'token': token, 'by_trainer': trainer is not None})
 
 
 @csrf_exempt  # el enlace firmado hace de credencial: no hay sesión ni cookie que proteger
 @require_POST
 def client_upload_read(request, token):
-    if _upload_profile(token) is None:
+    if _upload_target(token)[0] is None:
         return JsonResponse({'error': 'El enlace ha caducado. Vuelve a abrirlo desde la app.'}, status=403)
     uploaded = request.FILES.get('report')
     if not uploaded:
@@ -265,7 +273,7 @@ def client_upload_read(request, token):
 def client_upload_save(request, token):
     from api.serializers import BodyMeasurementSerializer
 
-    profile = _upload_profile(token)
+    profile, trainer = _upload_target(token)
     if profile is None:
         return JsonResponse({'error': 'El enlace ha caducado. Vuelve a abrirlo desde la app.'}, status=403)
     if not request.FILES.get('report'):
@@ -276,5 +284,7 @@ def client_upload_save(request, token):
     if not serializer.is_valid():
         first = next(iter(serializer.errors.values()))
         return JsonResponse({'error': str(first[0] if isinstance(first, list) else first)}, status=400)
-    scale_report.notify_trainer(profile, serializer.save(client=profile))
+    measurement = serializer.save(client=profile)
+    if trainer is None:
+        scale_report.notify_trainer(profile, measurement)
     return JsonResponse({'ok': True})
